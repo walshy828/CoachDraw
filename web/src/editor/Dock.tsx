@@ -28,6 +28,11 @@ export function Dock({ pb, doc, activeIndex, sheet = null, onSheet, onSelectStep
         <b>{onAddStep ? `${pb.active ? 'Playing' : 'Editing'} · ` : ''}Step {activeIndex + 1} of {doc.steps.length}</b>
         {step?.title && <span> — {step.title}</span>}
         {(pb.active || !onAddStep) && step?.caption && <em> {step.caption}</em>}
+        {onAddStep && !pb.active && (
+          <em className="dock-tip">
+            {activeIndex === 0 ? ' · Drag players to set the starting spots' : ' · Drag a player or the puck to show where they go'}
+          </em>
+        )}
       </div>
 
       <div className="dock-steps" role="tablist" aria-label="Steps">

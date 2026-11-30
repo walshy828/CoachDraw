@@ -1,5 +1,5 @@
 import { forwardRef, useMemo } from 'react';
-import { pathLength, pointAt } from '../../../shared/geometry';
+import { pathLength, pointAt, slicePath } from '../../../shared/geometry';
 import { timingMarkers, type Frame } from '../../../shared/playback';
 import type { DrawPath, DrillDoc, PathKind, Pt, RinkView, Token } from '../../../shared/types';
 import { Rink, useRotated } from './Rink';
@@ -61,18 +61,23 @@ export function PathShape({
   opacity = 1,
   selected,
   badge,
+  reveal,
 }: {
   path: DrawPath;
   opacity?: number;
   selected?: boolean;
   badge?: number;
+  /** Playback: fraction of the line travelled so far. The rest shows as a faint "route ahead". */
+  reveal?: number;
 }) {
   const rotated = useRotated();
   const pts = path.points;
-  const shown = useMemo(() => (path.kind === 'carry' ? wavy(pts) : pts), [pts, path.kind]);
+  const len = pathLength(pts);
+  const partial = reveal !== undefined && reveal < 1;
+  const drawn = useMemo(() => (partial ? slicePath(pts, len * Math.max(0, reveal!)) : pts), [pts, len, partial, reveal]);
+  const shown = useMemo(() => (path.kind === 'carry' ? wavy(drawn) : drawn), [drawn, path.kind]);
   if (pts.length < 2) return null;
   const st = STYLE[path.kind];
-  const len = pathLength(pts);
   const end = pointAt(pts, len);
   const tail = pointAt(pts, Math.max(0, len - 0.4));
   const head = { x: end.x, y: end.y, angle: Math.atan2(end.y - tail.y, end.x - tail.x) };
@@ -82,6 +87,13 @@ export function PathShape({
     <g data-kind="path" data-id={path.id} opacity={opacity} style={{ cursor: 'pointer' }}>
       <path d={toD(pts)} fill="none" stroke="transparent" strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" />
       {selected && <path d={d} fill="none" stroke="#2b7fff" strokeWidth={st.width + 1.6} strokeOpacity={0.35} strokeLinecap="round" />}
+      {partial && (
+        <g opacity={0.3}>
+          <path d={toD(pts)} fill="none" stroke={path.color} strokeWidth={0.4} strokeDasharray="0.5 1" strokeLinecap="round" />
+          <Arrow at={head} color={path.color} size={st.arrow * 0.8} bar={path.kind === 'back'} />
+        </g>
+      )}
+      {shown.length > 1 && (
       <path
         d={d}
         fill="none"
@@ -91,10 +103,11 @@ export function PathShape({
         strokeLinecap={path.kind === 'back' ? 'round' : 'butt'}
         strokeLinejoin="round"
       />
-      {path.kind === 'pass' && (
+      )}
+      {path.kind === 'pass' && shown.length > 1 && (
         <path d={d} fill="none" stroke="#f4f8fc" strokeWidth={0.35} strokeLinejoin="round" />
       )}
-      <Arrow at={head} color={path.color} size={st.arrow} bar={path.kind === 'back'} />
+      {!partial && <Arrow at={head} color={path.color} size={st.arrow} bar={path.kind === 'back'} />}
       {badge !== undefined && (
         <g transform={`translate(${pts[0].x} ${pts[0].y})${rotated ? ' rotate(-90)' : ''}`} style={{ pointerEvents: 'none' }}>
           <circle r={1.7} fill="#fff" stroke={path.color} strokeWidth={0.4} />
@@ -113,12 +126,15 @@ export function TokenShape({
   at,
   selected,
   puckOffset,
+  halo,
 }: {
   token: Token;
   doc: DrillDoc;
   at: Pt;
   selected?: boolean;
   puckOffset?: boolean;
+  /** Playback: a soft ring so young eyes can find the puck on a phone. */
+  halo?: boolean;
 }) {
   const rotated = useRotated();
   const upright = rotated ? 'rotate(-90)' : undefined;
@@ -127,7 +143,12 @@ export function TokenShape({
   const y = at.y + (puckOffset ? 1.9 : 0);
   let body;
   if (token.kind === 'puck') {
-    body = <circle r={1.15} fill="#111" stroke="#fff" strokeWidth={0.3} />;
+    body = (
+      <>
+        {halo && <circle r={2.3} fill="#fff" fillOpacity={0.6} stroke="#111" strokeOpacity={0.35} strokeWidth={0.25} />}
+        <circle r={1.15} fill="#111" stroke="#fff" strokeWidth={0.3} />
+      </>
+    );
   } else if (token.kind === 'cone') {
     body = <polygon transform={upright} points="0,-2.4 2.1,1.8 -2.1,1.8" fill="#ff8a00" stroke="#a85200" strokeWidth={0.3} />;
   } else {
@@ -175,10 +196,12 @@ interface DrillViewProps extends Omit<React.SVGProps<SVGSVGElement>, 'viewBox' |
   overlay?: React.ReactNode;
   /** Viewer "follow a player": everyone else and their lines fade back. */
   focusId?: string | null;
+  /** Playback: how far each line of the playing step has been travelled (see pathProgress). */
+  progress?: Record<string, number> | null;
 }
 
 export const DrillView = forwardRef<SVGSVGElement, DrillViewProps>(function DrillView(
-  { doc, view, frame, activeStepId = null, pathMode = 'all', selected = null, badges = false, timing = false, preview = null, rotated = false, overlay = null, focusId = null, ...svg },
+  { doc, view, frame, activeStepId = null, pathMode = 'all', selected = null, badges = false, timing = false, preview = null, rotated = false, overlay = null, focusId = null, progress = null, ...svg },
   ref,
 ) {
   const stepIndex = new Map(doc.steps.map((s, i) => [s.id, i]));
@@ -193,7 +216,7 @@ export const DrillView = forwardRef<SVGSVGElement, DrillViewProps>(function Dril
       if (activeIdx >= 0) {
         if (pathMode === 'upto-active') {
           if (idx > activeIdx) return null;
-          opacity = idx === activeIdx ? 1 : 0.4;
+          opacity = idx === activeIdx ? 1 : 0.22;
         } else if (pathMode === 'active-only') {
           if (idx !== activeIdx) return null;
         } else {
@@ -214,6 +237,7 @@ export const DrillView = forwardRef<SVGSVGElement, DrillViewProps>(function Dril
           opacity={opacity}
           selected={selected?.kind === 'path' && selected.id === p.id}
           badge={badges ? idx + 1 : undefined}
+          reveal={progress && idx === activeIdx ? progress[p.id] : undefined}
         />
       ))}
       {markers.map((m) => (
@@ -269,6 +293,7 @@ export const DrillView = forwardRef<SVGSVGElement, DrillViewProps>(function Dril
           at={frame.pos[puck.id] ?? puck}
           selected={selected?.kind === 'token' && selected.id === puck.id}
           puckOffset={frame.holder !== null}
+          halo={!!progress}
         />
       )}
       {overlay}

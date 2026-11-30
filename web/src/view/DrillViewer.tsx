@@ -184,7 +184,8 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
           view={drill.rinkView}
           frame={pb.frame}
           activeStepId={step?.id}
-          pathMode={pb.active ? 'upto-active' : 'all'}
+          pathMode="upto-active"
+          progress={pb.progress}
           focusId={focus}
           badges
           rotated={fit.rotated}

@@ -28,6 +28,24 @@ export function pointAt(pts: Pt[], d: number): Pt & { angle: number } {
   return { ...pts[pts.length - 1], angle: 0 };
 }
 
+/** The first `d` feet of the polyline (used to "draw on" a line as its player travels it). */
+export function slicePath(pts: Pt[], d: number): Pt[] {
+  if (pts.length < 2 || d <= 0) return pts.slice(0, 1);
+  const out: Pt[] = [pts[0]];
+  let remaining = d;
+  for (let i = 1; i < pts.length; i++) {
+    const seg = dist(pts[i - 1], pts[i]);
+    if (remaining <= seg) {
+      const t = seg === 0 ? 0 : remaining / seg;
+      out.push({ x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * t, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * t });
+      return out;
+    }
+    out.push(pts[i]);
+    remaining -= seg;
+  }
+  return out;
+}
+
 function dedupe(pts: Pt[], minDist: number): Pt[] {
   const out: Pt[] = [];
   for (const p of pts) {

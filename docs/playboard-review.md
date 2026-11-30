@@ -1,0 +1,57 @@
+# CoachDraw as a virtual playboard — review and roadmap
+
+_November 30, 2026_
+
+## Goal
+
+A coach should be able to draw up a breakout, forecheck, zone play or power-play rotation as fast as on a dry-erase board, then hand players (often kids, on a phone or tablet) a version that shows **who goes where, when, and where the puck is** at every moment. Puck movement is optional; some plays are only about skater positioning. The coach also needs to mark up the play live (pen or laser).
+
+## Where the app already stands
+
+The core is strong and ahead of most store apps:
+
+- Accurate rink, full or half ice, auto-rotates on a portrait phone.
+- Steps as chapters, with title and coaching point per step.
+- Auto pen (from the puck = pass, from the puck carrier = carry, otherwise skate), line clean-up, set-play formations.
+- Timing per line (delay, "start when X reaches 55%"), with a mini timeline.
+- Viewer: follow a player, swipe between steps, "Step" mode that pauses after each one, loop, pen and laser telestrator, wake lock, share link that needs no account.
+
+## What coaches and players need (research summary)
+
+- **The dry-erase board model is magnets plus marker.** Coaches move a magnet to where the player goes, then draw. Store apps that feel easiest (Hockey ClipPad, Coach Tactic Board, TacticalPad) all lead with drag-and-draw; the animated ones (Hockey Coach Vision, TacticalPad) add frame-by-frame plays on top.
+- **Show one phase at a time.** Studies of animated tactical diagrams find that showing the play as a series of key states, each with its arrows, lowers cognitive load, especially for novices and young players. A whole play drawn at once is what overwhelms kids.
+- **Watching a line being drawn helps.** Real-time drawn diagrams showed better transfer than pre-drawn ones in at least one study (Fiorella and Mayer); a later study found no difference. Either way, it shows the order of movement, which is the hardest thing to read from a static board.
+- **Cues matter more than motion.** Youth soccer work found arrow style and cueing drove understanding. Clear arrows, a findable puck and "where am I going next" matter more than smooth animation.
+- **Sharing without an app.** Rinkflow and others stress links that parents and players open with no install. CoachDraw already does this.
+
+## What changed in this pass
+
+| Area | Change | Why |
+|---|---|---|
+| Playback (editor and viewer) | Each line **draws itself in** behind its player as they skate; the rest of the route shows as a faint dotted line with a ghost arrow. | Players see order and direction, and where they're headed next, without reading the whole diagram at once. |
+| Playback | **Puck halo** (soft ring around the puck while playing). | The puck is a 2-ft dot on a phone; kids lose it during passes. |
+| Viewer before Play | Shows **only step 1**, not every step's lines. | The first screen a player sees was the busiest one. |
+| Editor | **Onion-skin view**: current step bold, earlier steps faint, later steps hidden. | Drawing step 4 on top of steps 5-6 was cluttered and confusing. |
+| Editor | **Move the magnets**: on step 2+, dragging a player draws their move (carry if they have the puck); dragging the puck draws a pass. Re-dragging replaces that player's move in the step. Step 1 drag still sets starting spots. A tip in the dock says which. | Matches how coaches use a magnetic board; no tool switching for the most common action. Before, dragging on step 2+ only showed "positions can only be moved on Step 1". |
+| Editor | **Passes snap to the receiver** (within 8 ft of a teammate's spot or the end of their move), and a second pass in the same step starts where the first ended. | Before, a slightly-off pass left the puck loose in playback, and chained passes started from the wrong spot. |
+
+Tests: `tests/reveal.test.ts` covers line slicing and per-line progress. All 42 tests, typecheck and build pass.
+
+## Recommended next steps (not built yet)
+
+In rough order of value to coaches and players:
+
+1. **"What do I do?" player cards.** In the viewer, after choosing a player to follow, show a per-step checklist ("Step 2: swing low, get open on the wall"), auto-generated from line types and editable by the coach. Kids learn their own job first.
+2. **Quiz / predict mode.** Pause before each step and ask the player to drag their dot to where they should go, then reveal the answer. Active recall works better than watching, and it turns the playboard into homework.
+3. **Opponent reactions and "reads".** Branching steps ("if D pinches, chip it; if not, carry it in"), shown as two buttons at a step. Power-play and breakout options are really decision trees.
+4. **Record the telestrator.** Let the coach press record in the viewer, draw and talk over the play, and share the replay (ink plus audio, synced to playback). This is the closest digital version of the coach at the whiteboard.
+5. **Positional zones and support triangles.** Optional shaded areas (lanes, coverage zones, triangle between three players) per step, for system play like a 1-2-2 trap or PK box.
+6. **Practice plan and team sharing.** Group drills into a practice with times and a team link, so players see tonight's drills before they hit the ice.
+7. **Speed presets per age group** (U9 skate speeds are not U18 speeds), and a "slow-mo on passes" option so young eyes can follow the puck.
+
+## Sources
+
+- [Hockey Coach Vision](https://apps.apple.com/app/id946933921), [TacticalPad Ice Hockey](https://apps.apple.com/us/app/-/id696728071), [Coach Tactic Board: Hockey](https://apps.apple.com/app/id1196644259), [Hockey ClipPad](https://apps.apple.com/app/id502589069), [Hockey Playview](https://apps.apple.com/us/app/id1074255922), [Rinkflow](https://apps.apple.com/ca/app/rinkflow/id6748967557), [Tap Draws](https://apps.apple.com/us/app/tap-draws/id1270624811)
+- [Hockey Canada: Using new tricks to teach the good old game](https://www.hockeycanada.ca/news/using-new-tricks-to-teach-the-good-old-game)
+- [Systematic review of dynamic vs static visualizations for tactical learning (IJERPH 2021)](https://pmc.ncbi.nlm.nih.gov/articles/PMC7794790)
+- [Visual learning in sport (Vision, MDPI)](https://www.mdpi.com/2411-5150/10/1/2)

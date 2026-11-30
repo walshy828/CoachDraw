@@ -3,8 +3,8 @@
   "configurations": [
     {
       "name": "coachdraw-dev",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "PORT=3000 SESSION_SECRET=local-dev-only-secret npm run dev"],
       "port": 5173
     }
   ]

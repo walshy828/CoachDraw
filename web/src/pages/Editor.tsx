@@ -164,6 +164,7 @@ export default function EditorPage() {
             svgRef={svgRef}
             rotated={fit.rotated}
             onInspect={openInspector}
+            progress={pb.progress}
           />
         </div>
         <div className="msgs">

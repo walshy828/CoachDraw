@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { buildTimeline, frameAt, stepIndexAt, type Frame, type Timeline } from '../../../shared/playback';
+import { buildTimeline, frameAt, pathProgress, stepIndexAt, type Frame, type Timeline } from '../../../shared/playback';
 import type { DrillDoc } from '../../../shared/types';
 
 export type PlayMode = 'all' | 'step';
@@ -15,6 +15,8 @@ export interface Playback {
   loop: boolean;
   stepIndex: number;
   frame: Frame;
+  /** While playing/scrubbed: how far each line of the current step has been travelled (null when editing). */
+  progress: Record<string, number> | null;
   setSpeed: (s: number) => void;
   setMode: (m: PlayMode) => void;
   setLoop: (v: boolean) => void;
@@ -82,6 +84,8 @@ export function usePlayback(doc: DrillDoc, editingStepIndex = 0): Playback {
     ? frameAt(doc, timeline, t)
     : (timeline.startFrames[stepIndex] ?? timeline.endFrame);
 
+  const progress = useMemo(() => (active ? pathProgress(timeline, t) : null), [active, timeline, t]);
+
   const toggle = useCallback(() => {
     const tl = ref.current.tl;
     if (playing) return setPlaying(false);
@@ -139,6 +143,7 @@ export function usePlayback(doc: DrillDoc, editingStepIndex = 0): Playback {
     loop,
     stepIndex,
     frame,
+    progress,
     setSpeed,
     setMode,
     setLoop,

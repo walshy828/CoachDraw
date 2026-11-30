@@ -190,6 +190,23 @@ export function frameAt(doc: DrillDoc, tl: Timeline, t: number): Frame {
   return stepFrame(doc, tl.movers[i], tl.startFrames[i], t - tl.starts[i], false);
 }
 
+/**
+ * How far (0-1) each animated line of the playing step has been travelled at drill time `t`, so lines can be drawn on
+ * as their player skates them. Steps before the current one are complete; lines not listed are not animated.
+ */
+export function pathProgress(tl: Timeline, t: number): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!tl.starts.length) return out;
+  const i = stepIndexAt(tl, t);
+  const u = t - tl.starts[i];
+  const done = t >= tl.total;
+  for (const [id, r] of Object.entries(tl.times[i])) {
+    const span = r.end - r.start;
+    out[id] = done || u >= r.end ? 1 : u <= r.start ? 0 : span > 0 ? (u - r.start) / span : 1;
+  }
+  return out;
+}
+
 /** Would making `pathId` wait on `sourceId` create a loop (source already waits, directly or not, on pathId)? */
 export function wouldCycle(doc: DrillDoc, pathId: string, sourceId: string): boolean {
   const seen = new Set<string>();
