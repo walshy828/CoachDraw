@@ -4,11 +4,12 @@ import type { DrillDoc } from './types';
  * One color system for the whole app. Every color here has a job, and none of them is the red or blue of the
  * rink markings, so players, the puck and lines never blend into the centre line or the blue lines.
  *
- * - Teams: offense is charcoal black, defense is orange. Very different in lightness, so they read apart for
- *   colour-blind players too, and on a phone at arm's length.
- * - Puck: black with a white rim and much smaller than a player. Cones: orange triangles.
+ * - Teams: offense is emerald green, defense is violet. Neither is near the rink red or blue, the black puck or
+ *   the orange cones. They differ in hue and lightness, so they read apart for colour-blind players too, and both
+ *   are dark enough to stand out on white ice with a white label.
+ * - Puck: black with a white rim. Cones: orange triangles.
  * - Lines: a skater's line takes their team color; a pass or shot takes the passer's.
- * - Zones: violet by default, so shading never looks like a team.
+ * - Zones: gold by default, so shading never looks like a team.
  */
 
 export interface TeamKit {
@@ -20,22 +21,22 @@ export interface TeamKit {
 
 /** Ready-made pairs for the two teams. The first is the default for new drills. */
 export const TEAM_KITS: TeamKit[] = [
-  { id: 'black-orange', name: 'Black / Orange', off: '#27303f', def: '#ff7a00' },
+  { id: 'emerald-violet', name: 'Emerald / Violet', off: '#12a150', def: '#7c3aed' },
   { id: 'gold-teal', name: 'Gold / Teal', off: '#f5b700', def: '#0d9488' },
-  { id: 'green-purple', name: 'Green / Purple', off: '#2f9e44', def: '#7c3aed' },
-  { id: 'gold-black', name: 'Gold / Black', off: '#f5b700', def: '#27303f' },
+  { id: 'gold-violet', name: 'Gold / Violet', off: '#f5b700', def: '#7c3aed' },
+  { id: 'teal-gold', name: 'Teal / Gold', off: '#0d9488', def: '#f5b700' },
 ];
 
 export const DEFAULT_COLORS = { off: TEAM_KITS[0].off, def: TEAM_KITS[0].def };
 
 /** Swatches for players and lines: strong on white ice and clear of the red and blue markings. */
-export const PALETTE = ['#f5b700', '#ff7a00', '#2f9e44', '#0d9488', '#7c3aed', '#27303f', '#8d6e63'];
+export const PALETTE = ['#12a150', '#7c3aed', '#f5b700', '#0d9488', '#ff7a00', '#27303f', '#8d6e63'];
 
-/** Zone shading. Violet first so a zone never looks like either team. */
-export const ZONE_COLORS = ['#7c3aed', '#2f9e44', '#ff7a00', '#0d9488', '#f5b700', '#27303f'];
+/** Zone shading. Gold first so a zone never looks like either default team. */
+export const ZONE_COLORS = ['#f5b700', '#0d9488', '#ff7a00', '#12a150', '#7c3aed', '#27303f'];
 
 /** Telestrator ink in the viewer: bright and unlike any team or rink line. */
-export const INK_COLORS = ['#ff4fa3', '#ff7a00', '#7c3aed', '#16a34a', '#27303f', '#f5b700'];
+export const INK_COLORS = ['#ff4fa3', '#ff7a00', '#f5b700', '#0d9488', '#27303f', '#7c3aed'];
 
 /** Selection and editing handles on the ice (matches the app accent). */
 export const SELECT_COLOR = '#06b6d4';

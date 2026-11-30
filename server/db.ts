@@ -104,3 +104,24 @@ if ((db.pragma('user_version', { simple: true }) as number) < 2) {
     db.pragma('user_version = 2');
   })();
 }
+
+// v3: Black / Orange clashed with the black puck and orange cones; drills still on it follow the new default.
+if ((db.pragma('user_version', { simple: true }) as number) < 3) {
+  const V2 = { off: '#27303f', def: '#ff7a00' };
+  const rows = db.prepare('SELECT id, doc FROM drills').all() as { id: number; doc: string }[];
+  const update = db.prepare('UPDATE drills SET doc = ? WHERE id = ?');
+  db.transaction(() => {
+    for (const r of rows) {
+      try {
+        const doc = JSON.parse(r.doc) as DrillDoc;
+        const c = doc.colors;
+        if (c?.off?.toLowerCase() === V2.off && c?.def?.toLowerCase() === V2.def) {
+          update.run(JSON.stringify(recolorTeams(doc, DEFAULT_COLORS)), r.id);
+        }
+      } catch {
+        // leave unreadable drills alone
+      }
+    }
+    db.pragma('user_version = 3');
+  })();
+}
