@@ -58,6 +58,24 @@ export interface Read {
   options: ReadOption[];
 }
 
+/**
+ * Shading on the ice for one step: a drawn zone (a closed outline), or a shape joining players (support triangle,
+ * D pair, PK box) that follows them as they skate.
+ */
+export interface Area {
+  id: string;
+  stepId: string;
+  kind: 'zone' | 'link';
+  /** Zone outline (rink feet). */
+  points?: Pt[];
+  /** Players joined by a link, in order. */
+  tokenIds?: string[];
+  color: string;
+  label?: string;
+  /** Keep showing in every later step too. */
+  carry?: boolean;
+}
+
 export interface DrillDoc {
   tokens: Token[];
   paths: DrawPath[];
@@ -65,6 +83,8 @@ export interface DrillDoc {
   colors: { off: string; def: string };
   /** Forks in the play (see shared/reads.ts). */
   reads?: Read[];
+  /** Shaded zones and player links (see shared/areas.ts). */
+  areas?: Area[];
 }
 
 export interface DrillMeta {

@@ -11,6 +11,12 @@ const SHAPES = {
       <path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21" />
     </>
   ),
+  zone: (
+    <>
+      <path d="M5 8c0-2 2-4 5-4h5c3 0 5 2 5 5v4c0 4-3 7-7 7h-2c-4 0-6-3-6-6z" strokeDasharray="2.5 2" />
+      <circle cx="12" cy="12" r="1.6" fill="currentColor" />
+    </>
+  ),
   fork: (
     <>
       <circle cx="6" cy="5" r="2" />

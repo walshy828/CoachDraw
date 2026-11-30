@@ -23,7 +23,7 @@ const PATHS: { kind: PathKind; label: string; hint: string }[] = [
   { kind: 'shot', label: 'Shot', hint: 'Heavy line' },
 ];
 
-type Flyout = 'add' | 'draw' | 'plays' | null;
+type Flyout = 'add' | 'draw' | 'plays' | 'zones' | null;
 
 /** What the active tool is waiting for, shown as a pill over the ice so touch users always know the next tap. */
 export function toolHint(tool: Tool, team: 'off' | 'def'): string | null {
@@ -34,7 +34,9 @@ export function toolHint(tool: Tool, team: 'off' | 'def'): string | null {
       if (tool.kind === 'auto') return 'Drag from a player to draw their path (from the puck for a pass)';
       return `Drag from ${tool.kind === 'pass' || tool.kind === 'shot' ? 'the puck' : 'a player'} to draw a ${tool.kind} line`;
     case 'erase':
-      return 'Tap a player or line to delete it';
+      return 'Tap a player, line or zone to delete it';
+    case 'area':
+      return tool.kind === 'zone' ? 'Draw a loop around the area to shade it' : 'Drag through 2 to 6 players to connect them';
     default:
       return null;
   }
@@ -99,6 +101,16 @@ export function Toolbar({ disabled }: { disabled: boolean }) {
       >
         <Icon name="draw" />
         <span>Draw</span>
+      </button>
+      <button
+        className={`rail-btn ${tool.type === 'area' ? 'on' : ''} ${open === 'zones' ? 'open' : ''}`}
+        disabled={disabled}
+        onClick={() => setOpen(open === 'zones' ? null : 'zones')}
+        aria-expanded={open === 'zones'}
+        aria-label="Zones and player links"
+      >
+        <Icon name="zone" />
+        <span>Zones</span>
       </button>
       <button className={`rail-btn ${tool.type === 'erase' ? 'on' : ''}`} disabled={disabled} onClick={() => pick({ type: 'erase' })} aria-label="Erase">
         <Icon name="erase" />
@@ -169,6 +181,25 @@ export function Toolbar({ disabled }: { disabled: boolean }) {
               </span>
             </button>
           ))}
+        </div>
+      )}
+
+      {open === 'zones' && (
+        <div className="flyout" role="group" aria-label="Zones and player links">
+          <button className={`line-opt ${tool.type === 'area' && tool.kind === 'zone' ? 'on' : ''}`} onClick={() => pick({ type: 'area', kind: 'zone' })}>
+            <Icon name="zone" />
+            <span>
+              <b>Shade a zone</b>
+              <small>Draw a loop: coverage area, the slot, where to get open</small>
+            </span>
+          </button>
+          <button className={`line-opt ${tool.type === 'area' && tool.kind === 'link' ? 'on' : ''}`} onClick={() => pick({ type: 'area', kind: 'link' })}>
+            <Icon name="player" />
+            <span>
+              <b>Connect players</b>
+              <small>Drag through players: support triangle, D pair, PK box. Moves with them.</small>
+            </span>
+          </button>
         </div>
       )}
 

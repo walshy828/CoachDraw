@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { cleanStroke, dist, pathLength, project } from '../../../shared/geometry';
+import { tokensAlong, ZONE_COLORS, zoneFromStroke } from '../../../shared/areas';
 import type { Frame } from '../../../shared/playback';
 import type { DrawPath, DrillDoc, PathKind, Pt, Team, TokenKind } from '../../../shared/types';
 import { DrillView, tokenColor } from '../rink/DrillView';
@@ -13,7 +14,7 @@ const LONG_PRESS_SLOP = 10;
 /** A pass released this close (ft) to a teammate's spot lands right on their stick. */
 const PASS_SNAP = 8;
 
-type Hit = { kind: 'token' | 'path' | 'trigger'; id: string } | null;
+type Hit = { kind: 'token' | 'path' | 'trigger' | 'area'; id: string } | null;
 interface MenuState {
   x: number;
   y: number;
@@ -66,6 +67,7 @@ export function Canvas({ frame, readOnly, svgRef, activeIndex, playback, rotated
     | { type: 'drag'; id: string; dx: number; dy: number; moved: boolean; tap?: boolean }
     | { type: 'trigger'; pathId: string; moved: boolean }
     | { type: 'tap'; target: Hit }
+    | { type: 'area'; kind: 'zone' | 'link'; raw: Pt[]; color: string }
     | {
         type: 'draw';
         raw: Pt[];
@@ -93,7 +95,7 @@ export function Canvas({ frame, readOnly, svgRef, activeIndex, playback, rotated
 
   const hit = (target: EventTarget | null): Hit => {
     const el = (target as Element | null)?.closest?.('[data-id]') as SVGElement | null;
-    return el ? { kind: el.dataset.kind as 'token' | 'path' | 'trigger', id: el.dataset.id! } : null;
+    return el ? { kind: el.dataset.kind as NonNullable<Hit>['kind'], id: el.dataset.id! } : null;
   };
 
   const pickMover = (p: Pt, kind: DrawPath['kind']): string | null => {
@@ -214,6 +216,7 @@ export function Canvas({ frame, readOnly, svgRef, activeIndex, playback, rotated
     if (tool.type === 'erase') {
       if (target?.kind === 'token') s.removeToken(target.id);
       else if (target?.kind === 'path') s.removePath(target.id);
+      else if (target?.kind === 'area') s.removeArea(target.id);
       return;
     }
 
@@ -243,6 +246,14 @@ export function Canvas({ frame, readOnly, svgRef, activeIndex, playback, rotated
         gesture.current = { type: 'drag', id: t.id, dx: t.x - p.x, dy: t.y - p.y, moved: false, tap: e.pointerType !== 'mouse' };
         e.currentTarget.setPointerCapture(e.pointerId);
       }
+      return;
+    }
+
+    if (tool.type === 'area') {
+      const color = tool.kind === 'zone' ? ZONE_COLORS[0] : doc.colors[team];
+      gesture.current = { type: 'area', kind: tool.kind, raw: [p], color };
+      setDraft({ points: [p], color });
+      e.currentTarget.setPointerCapture(e.pointerId);
       return;
     }
 
@@ -285,7 +296,8 @@ export function Canvas({ frame, readOnly, svgRef, activeIndex, playback, rotated
       s.patch((d) => ({ ...d, paths: d.paths.map((q) => (q.id === g.pathId ? { ...q, after: { pathId: src.id, at } } : q)) }));
     } else {
       g.raw.push(p);
-      setDraft({ points: g.raw.slice(), color: g.color });
+      // a zone previews as a closed loop so the coach sees the area it will shade
+      setDraft({ points: g.type === 'area' && g.kind === 'zone' ? [...g.raw, g.raw[0]] : g.raw.slice(), color: g.color });
     }
   };
 
@@ -298,6 +310,23 @@ export function Canvas({ frame, readOnly, svgRef, activeIndex, playback, rotated
     if (e.type === 'pointerup' && ((g.type === 'tap' && g.target) || (g.type === 'drag' && g.tap && !g.moved))) {
       const target: Hit = g.type === 'tap' ? g.target : { kind: 'token', id: g.id };
       return openMenu(e.clientX, e.clientY, target);
+    }
+    if (g.type === 'area') {
+      setDraft(null);
+      if (g.kind === 'zone') {
+        const points = zoneFromStroke(g.raw);
+        if (!points) return s.notify('Draw a loop around the area you want to shade.');
+        s.addArea({ stepId: activeStepId, kind: 'zone', points, color: g.color });
+        s.notify('Zone added. Tap it to label it ("Slot", "Get open here") or change its color.');
+      } else {
+        const candidates = doc.tokens.filter(isSkaterOrGoalie).map((t) => ({ id: t.id, at: frame.pos[t.id] ?? t }));
+        const ids = tokensAlong(g.raw, candidates);
+        if (ids.length < 2) return s.notify('Drag through at least two players to connect them.');
+        const first = doc.tokens.find((t) => t.id === ids[0])!;
+        s.addArea({ stepId: activeStepId, kind: 'link', tokenIds: ids, color: tokenColor(doc, first) });
+        s.notify(`Connected ${ids.length} players. The shape follows them as they skate.`);
+      }
+      return;
     }
     if (g.type !== 'draw') return;
     setDraft(null);
@@ -345,6 +374,24 @@ export function Canvas({ frame, readOnly, svgRef, activeIndex, playback, rotated
     const { target, rink } = menu;
     const token = target?.kind === 'token' ? doc.tokens.find((t) => t.id === target.id) : undefined;
     const path = target?.kind === 'path' ? doc.paths.find((p) => p.id === target.id) : undefined;
+
+    const area = target?.kind === 'area' ? doc.areas?.find((a) => a.id === target.id) : undefined;
+    if (area) {
+      return [
+        { type: 'header', label: area.kind === 'zone' ? `Zone${area.label ? ` · ${area.label}` : ''}` : `Players link${area.label ? ` · ${area.label}` : ''}` },
+        {
+          type: 'chips',
+          items: ZONE_COLORS.map((c, i) => ({
+            label: ['Blue', 'Green', 'Red', 'Orange', 'Purple', 'Black'][i],
+            active: area.color.toLowerCase() === c,
+            onClick: () => s.updateArea(area.id, { color: c }),
+          })),
+        },
+        { type: 'item', label: 'Label, color & more…', onClick: onInspect },
+        { type: 'item', label: area.carry ? 'Show on this step only' : 'Keep showing in later steps', onClick: () => s.updateArea(area.id, { carry: !area.carry }) },
+        { type: 'item', label: area.kind === 'zone' ? 'Delete zone' : 'Delete link', danger: true, onClick: () => s.removeArea(area.id) },
+      ];
+    }
 
     if (token && isSkaterOrGoalie(token)) {
       const other: Team = token.team === 'off' ? 'def' : 'off';
@@ -438,6 +485,13 @@ export function Canvas({ frame, readOnly, svgRef, activeIndex, playback, rotated
       },
       { type: 'header', label: 'Draw movement' },
       { type: 'chips', items: DRAW_CHIPS.map((c) => ({ label: c.label, onClick: () => startDrawing(c.kind) })) },
+      {
+        type: 'chips',
+        items: [
+          { label: 'Shade a zone', onClick: () => s.setTool({ type: 'area', kind: 'zone' }) },
+          { label: 'Connect players', onClick: () => s.setTool({ type: 'area', kind: 'link' }) },
+        ],
+      },
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [menu, doc]);

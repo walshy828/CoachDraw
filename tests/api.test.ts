@@ -142,4 +142,17 @@ describe('api', () => {
     const d = (await a.post('/api/drills').send({ name: 'Forked', doc: forked })).body;
     expect(d.doc.reads).toEqual([forked.reads[0]]);
   });
+
+  it('keeps zones and player links, dropping malformed ones', async () => {
+    const a = await signUp('areas@example.com');
+    const zone = { id: 'z1', stepId: 's1', kind: 'zone', color: '#2b7fff', label: 'Slot', points: [{ x: 160, y: 35 }, { x: 175, y: 35 }, { x: 175, y: 50 }] };
+    const link = { id: 'l1', stepId: 's1', kind: 'link', color: '#f2b705', tokenIds: ['t1', 't2'], carry: true };
+    const d = (
+      await a.post('/api/drills').send({
+        name: 'Zones',
+        doc: { ...doc, areas: [zone, link, { id: 'x', stepId: 's1', kind: 'zone', color: 'url(evil)', points: [] }, { id: 'y', kind: 'link' }] },
+      })
+    ).body;
+    expect(d.doc.areas).toEqual([zone, link]);
+  });
 });

@@ -1,10 +1,11 @@
 import { forwardRef, useMemo } from 'react';
 import { pathLength, pointAt, slicePath } from '../../../shared/geometry';
 import { timingMarkers, type Frame } from '../../../shared/playback';
-import type { DrawPath, DrillDoc, PathKind, Pt, RinkView, Token } from '../../../shared/types';
+import { areaOutline, areasForStep, centroid } from '../../../shared/areas';
+import type { Area, DrawPath, DrillDoc, PathKind, Pt, RinkView, Token } from '../../../shared/types';
 import { Rink, useRotated } from './Rink';
 
-export type Selection = { kind: 'token' | 'path'; id: string } | null;
+export type Selection = { kind: 'token' | 'path' | 'area'; id: string } | null;
 export type PathMode = 'all' | 'upto-active' | 'active-only';
 
 const toD = (pts: Pt[]) => pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(' ');
@@ -120,6 +121,70 @@ export function PathShape({
   );
 }
 
+/** Smooth closed outline through the points (midpoint quadratics). */
+function closedSmooth(pts: Pt[]): string {
+  if (pts.length < 3) return toD(pts);
+  const mid = (a: Pt, b: Pt) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  const m0 = mid(pts[pts.length - 1], pts[0]);
+  let d = `M${m0.x.toFixed(2)} ${m0.y.toFixed(2)}`;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    const m = mid(p, pts[(i + 1) % pts.length]);
+    d += `Q${p.x.toFixed(2)} ${p.y.toFixed(2)} ${m.x.toFixed(2)} ${m.y.toFixed(2)}`;
+  }
+  return `${d}Z`;
+}
+
+/** A shaded zone, or the shape joining linked players at their current spots. */
+export function AreaShape({ area, pos, selected, opacity = 1 }: { area: Area; pos: Record<string, Pt>; selected?: boolean; opacity?: number }) {
+  const rotated = useRotated();
+  const pts = areaOutline(area, pos);
+  if (pts.length < 2) return null;
+  const c = centroid(pts);
+  const link = area.kind === 'link';
+  const d = link ? `${toD(pts)}${pts.length > 2 ? 'Z' : ''}` : closedSmooth(pts);
+  return (
+    <g data-kind="area" data-id={area.id} opacity={opacity} style={{ cursor: 'pointer' }}>
+      {link && pts.length === 2 ? (
+        <>
+          <path d={d} stroke={area.color} strokeOpacity={0.28} strokeWidth={2.6} strokeLinecap="round" fill="none" />
+          <path d={d} stroke={area.color} strokeOpacity={0.8} strokeWidth={0.4} strokeDasharray="1.2 0.8" fill="none" />
+        </>
+      ) : (
+        <path
+          d={d}
+          fill={area.color}
+          fillOpacity={link ? 0.14 : 0.16}
+          stroke={area.color}
+          strokeOpacity={0.75}
+          strokeWidth={link ? 0.5 : 0.45}
+          strokeDasharray={link ? undefined : '1.4 0.9'}
+          strokeLinejoin="round"
+        />
+      )}
+      {selected && <path d={d} fill="none" stroke="#2b7fff" strokeWidth={1.1} strokeOpacity={0.6} strokeLinejoin="round" />}
+      {area.label && (
+        <text
+          x={c.x}
+          y={c.y}
+          transform={rotated ? `rotate(-90 ${c.x} ${c.y})` : undefined}
+          textAnchor="middle"
+          dominantBaseline="central"
+          fontSize={2.6}
+          fontWeight={800}
+          fill={area.color}
+          stroke="#f4f8fc"
+          strokeWidth={0.6}
+          paintOrder="stroke"
+          style={{ pointerEvents: 'none', userSelect: 'none' }}
+        >
+          {area.label}
+        </text>
+      )}
+    </g>
+  );
+}
+
 export function TokenShape({
   token,
   doc,
@@ -210,6 +275,8 @@ export const DrillView = forwardRef<SVGSVGElement, DrillViewProps>(function Dril
   const activeIdx = activeStepId ? (stepIndex.get(activeStepId) ?? -1) : -1;
   const puck = doc.tokens.find((t) => t.kind === 'puck');
   const markers = timing && activeStepId ? timingMarkers(doc, activeStepId) : [];
+  // areas show on their own step (and later ones when carried); thumbnails and print use the first step
+  const areas = areasForStep(doc, activeStepId ?? doc.steps[0]?.id ?? null).filter((a) => !(hideActive && a.stepId === activeStepId));
 
   const visible = doc.paths
     .map((p) => {
@@ -233,6 +300,15 @@ export const DrillView = forwardRef<SVGSVGElement, DrillViewProps>(function Dril
 
   return (
     <Rink ref={ref} view={view} rotated={rotated} {...svg}>
+      {areas.map((a) => (
+        <AreaShape
+          key={a.id}
+          area={a}
+          pos={frame.pos}
+          selected={selected?.kind === 'area' && selected.id === a.id}
+          opacity={focusId && a.kind === 'link' && !a.tokenIds?.includes(focusId) ? 0.35 : 1}
+        />
+      ))}
       {visible.map(({ p, idx, opacity }) => (
         <PathShape
           key={p.id}

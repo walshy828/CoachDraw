@@ -97,7 +97,9 @@ export default function EditorPage() {
         st.redo();
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && st.selection) {
         e.preventDefault();
-        st.selection.kind === 'token' ? st.removeToken(st.selection.id) : st.removePath(st.selection.id);
+        if (st.selection.kind === 'token') st.removeToken(st.selection.id);
+        else if (st.selection.kind === 'area') st.removeArea(st.selection.id);
+        else st.removePath(st.selection.id);
         st.select(null);
       } else if (e.key === ' ' && el.tagName !== 'BUTTON') {
         e.preventDefault();

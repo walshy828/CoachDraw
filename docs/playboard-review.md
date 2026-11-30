@@ -66,6 +66,13 @@ Tests: `tests/reveal.test.ts` covers line slicing and per-line progress. All 42 
 - Data: `reads` on the drill (each read hangs off the last step of its sequence; a route picks one option per read). `shared/reads.ts` holds routing, adding, removing and clean-up rules, tested in `tests/reads.test.ts`; the server keeps reads and drops malformed ones.
 - Fixed on the way: the first animation frame could step the drill clock backwards slightly, which re-triggered the pause when resuming at a read.
 
+### Follow-up: Zones and player links
+
+- *Zones* tool (rail, or long-press empty ice): **Shade a zone** by drawing a loop (simplified to a smooth outline), or **Connect players** by dragging through 2–6 of them. A link is drawn between the players' live positions, so a support triangle or PK box moves with the play; two players give a band (D pair gap).
+- Each belongs to the step it was drawn on; *Keep showing in later steps* carries it forward. Tap one for colors, *Label, color & more…*, carry and delete; Erase and the Delete key work too. Labels show on the ice.
+- They render in the editor, viewer, shared links, thumbnails and print; they are hidden while a quiz question is open and follow the option chosen at a read. Deleting a player drops them from links (a link with fewer than two players goes).
+- Data: `areas` on the drill (`shared/areas.ts`, tested in `tests/areas.test.ts`); the server keeps them and drops malformed ones.
+
 ## Recommended next steps (not built yet)
 
 In rough order of value to coaches and players:
@@ -74,7 +81,7 @@ In rough order of value to coaches and players:
 2. ~~**Quiz / predict mode.**~~ **Built** (see below).
 3. ~~**Opponent reactions and "reads".**~~ **Built** (see below).
 4. ~~**Record the telestrator.**~~ **Built** (see below).
-5. **Positional zones and support triangles.** Optional shaded areas (lanes, coverage zones, triangle between three players) per step, for system play like a 1-2-2 trap or PK box.
+5. ~~**Positional zones and support triangles.**~~ **Built** (see below).
 6. **Practice plan and team sharing.** Group drills into a practice with times and a team link, so players see tonight's drills before they hit the ice.
 7. **Speed presets per age group** (U9 skate speeds are not U18 speeds), and a "slow-mo on passes" option so young eyes can follow the puck.
 

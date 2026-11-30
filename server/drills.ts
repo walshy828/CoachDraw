@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { db } from './db';
-import type { Drill, DrillDoc, DrillMeta, Read, RinkView } from '../shared/types';
+import type { Area, Drill, DrillDoc, DrillMeta, Pt, Read, RinkView } from '../shared/types';
 import { DEFAULT_COLORS } from '../shared/types';
 
 interface Row {
@@ -82,6 +82,39 @@ function sanitizeReads(v: unknown): Read[] | undefined {
   return out.length ? out : undefined;
 }
 
+const coord = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null);
+
+/** Zones and player links: malformed ones are dropped. */
+function sanitizeAreas(v: unknown): Area[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out: Area[] = [];
+  for (const raw of v.slice(0, 200)) {
+    if (!raw || typeof raw !== 'object') continue;
+    const o = raw as Record<string, unknown>;
+    const aid = id(o.id);
+    const stepId = id(o.stepId);
+    const color = typeof o.color === 'string' && /^#[0-9a-f]{3,8}$/i.test(o.color) ? o.color : null;
+    if (!aid || !stepId || !color) continue;
+    const label = str(o.label, 40) || undefined;
+    const carry = o.carry === true || undefined;
+    if (o.kind === 'zone' && Array.isArray(o.points)) {
+      const points = o.points
+        .slice(0, 300)
+        .map((p) => {
+          const x = coord((p as Pt)?.x, -5, 205);
+          const y = coord((p as Pt)?.y, -5, 90);
+          return x === null || y === null ? null : { x, y };
+        })
+        .filter((p): p is Pt => !!p);
+      if (points.length >= 3) out.push({ id: aid, stepId, kind: 'zone', points, color, label, carry });
+    } else if (o.kind === 'link' && Array.isArray(o.tokenIds)) {
+      const tokenIds = o.tokenIds.map(id).filter((t): t is string => !!t).slice(0, 6);
+      if (tokenIds.length >= 2) out.push({ id: aid, stepId, kind: 'link', tokenIds, color, label, carry });
+    }
+  }
+  return out.length ? out : undefined;
+}
+
 export function sanitizeDoc(d: unknown): DrillDoc | null {
   if (!d || typeof d !== 'object') return null;
   const o = d as Partial<DrillDoc>;
@@ -93,6 +126,7 @@ export function sanitizeDoc(d: unknown): DrillDoc | null {
     steps: o.steps,
     colors: { ...DEFAULT_COLORS, ...(o.colors ?? {}) },
     reads: sanitizeReads(o.reads),
+    areas: sanitizeAreas(o.areas),
   };
 }
 

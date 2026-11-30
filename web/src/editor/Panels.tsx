@@ -231,7 +231,8 @@ export function StepsPanel({ onSelect }: { onSelect: (stepId: string) => void })
 }
 
 export function InspectorPanel() {
-  const { doc, selection, edit, removeToken, removePath, setPosition, setTokenTeam, notify } = useEditor();
+  const { doc, selection, edit, removeToken, removePath, setPosition, setTokenTeam, notify, updateArea, removeArea, select } = useEditor();
+  const area = selection?.kind === 'area' ? doc.areas?.find((a) => a.id === selection.id) : undefined;
   const token = selection?.kind === 'token' ? doc.tokens.find((t) => t.id === selection.id) : undefined;
   const path = selection?.kind === 'path' ? doc.paths.find((p) => p.id === selection.id) : undefined;
   const setToken = (patch: object) =>
@@ -285,6 +286,41 @@ export function InspectorPanel() {
           </>
         )}
         <button className="btn danger" onClick={() => removeToken(token.id)}>Delete (also removes its lines)</button>
+      </div>
+    );
+  }
+  if (area) {
+    const names = (area.tokenIds ?? []).map((id) => doc.tokens.find((t) => t.id === id)?.label || 'player').join(' – ');
+    return (
+      <div className="panel-body">
+        <h3>{area.kind === 'zone' ? 'Zone' : 'Players link'}</h3>
+        {area.kind === 'link' && <p className="hint">Joins {names}. The shape follows them as they skate.</p>}
+        <label>
+          Label
+          <input
+            value={area.label ?? ''}
+            maxLength={40}
+            placeholder={area.kind === 'zone' ? 'e.g. Slot, Get open here, Trap' : 'e.g. Support triangle, Box'}
+            onChange={(e) => updateArea(area.id, { label: e.target.value || undefined })}
+          />
+        </label>
+        <div>
+          <span className="lbl">Color</span>
+          <Swatches value={area.color} onPick={(c) => updateArea(area.id, { color: c })} />
+        </div>
+        <label className="check">
+          <input type="checkbox" checked={!!area.carry} onChange={(e) => updateArea(area.id, { carry: e.target.checked || undefined })} />
+          Keep showing in later steps
+        </label>
+        <button
+          className="btn danger"
+          onClick={() => {
+            removeArea(area.id);
+            select(null);
+          }}
+        >
+          Delete {area.kind === 'zone' ? 'zone' : 'link'}
+        </button>
       </div>
     );
   }

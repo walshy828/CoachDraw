@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Drill, DrillDoc, DrillMeta, DrawPath, PathKind, Team, Token, TokenKind } from '../../../shared/types';
+import type { Area, Drill, DrillDoc, DrillMeta, DrawPath, PathKind, Team, Token, TokenKind } from '../../../shared/types';
 import { placeFormation, type Formation } from '../../../shared/formations';
 import { addRead, normalizeReads, optionOf, removeOption, routeDoc, routeTo, sequenceOf, trunk, type Route } from '../../../shared/reads';
 import { useMemo } from 'react';
@@ -11,7 +11,9 @@ export type Tool =
   | { type: 'erase' }
   | { type: 'token'; kind: TokenKind; label: string }
   /** 'auto' picks the line type from where the drag starts: puck → pass, puck carrier → carry, otherwise skate. */
-  | { type: 'path'; kind: PathKind | 'auto' };
+  | { type: 'path'; kind: PathKind | 'auto' }
+  /** Shade a zone (draw a loop) or link players (drag through them). */
+  | { type: 'area'; kind: 'zone' | 'link' };
 
 export const uid = (p: string) => `${p}${Math.random().toString(36).slice(2, 9)}`;
 
@@ -101,6 +103,9 @@ interface EditorState {
   updateStep: (id: string, patch: { title?: string; caption?: string }) => void;
   /** Coach's own words for a player's job in a step; empty text goes back to the generated job. */
   setRole: (stepId: string, tokenId: string, text: string) => void;
+  addArea: (a: Omit<Area, 'id'>) => string;
+  updateArea: (id: string, patch: Partial<Area>) => void;
+  removeArea: (id: string) => void;
   /** Fork the play after a step ("what's the read?"). */
   addRead: (afterStepId: string) => void;
   updateRead: (readId: string, patch: { question?: string }) => void;
@@ -297,6 +302,10 @@ export const useEditor = create<EditorState>((set, get) => ({
       ...d,
       tokens: d.tokens.filter((t) => t.id !== id),
       paths: d.paths.filter((p) => p.tokenId !== id),
+      // a link loses the player; with fewer than two left it goes
+      areas: d.areas
+        ?.map((a) => (a.kind === 'link' ? { ...a, tokenIds: a.tokenIds?.filter((t) => t !== id) } : a))
+        .filter((a) => a.kind !== 'link' || (a.tokenIds?.length ?? 0) >= 2),
     })),
   removePath: (id) => get().edit((d) => ({ ...d, paths: d.paths.filter((p) => p.id !== id) })),
 
@@ -329,6 +338,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         ...d,
         steps: d.steps.filter((s) => s.id !== id),
         paths: d.paths.filter((p) => p.stepId !== id),
+        areas: d.areas?.filter((a) => a.stepId !== id),
         // a read on this step moves to the step before it
         reads: d.reads?.map((r) => (r.after === id && pos > 0 ? { ...r, after: seq[pos - 1] } : r)),
       }),
@@ -366,6 +376,19 @@ export const useEditor = create<EditorState>((set, get) => ({
     }),
   updateStep: (id, p) =>
     get().patch((d) => ({ ...d, steps: d.steps.map((s) => (s.id === id ? { ...s, ...p } : s)) })),
+  addArea: (a) => {
+    const id = uid('a');
+    get().edit((d) => ({ ...d, areas: [...(d.areas ?? []), { ...a, id }] }));
+    set({ selection: { kind: 'area', id } });
+    return id;
+  },
+  updateArea: (id, p) => {
+    const fn = (d: DrillDoc) => ({ ...d, areas: d.areas?.map((a) => (a.id === id ? { ...a, ...p } : a)) });
+    // typing a label shouldn't leave an undo step per keystroke
+    if (Object.keys(p).every((k) => k === 'label')) get().patch(fn);
+    else get().edit(fn);
+  },
+  removeArea: (id) => get().edit((d) => ({ ...d, areas: d.areas?.filter((a) => a.id !== id) })),
   addRead: (afterStepId) => {
     let next = '';
     get().edit((d) => {

@@ -52,7 +52,7 @@ export function routeDoc(doc: DrillDoc, route: Route = {}): DrillDoc {
   if (!reads(doc).length) return doc;
   const steps = routeSteps(doc, route);
   const ids = new Set(steps.map((s) => s.id));
-  return { ...doc, steps, paths: doc.paths.filter((p) => ids.has(p.stepId)) };
+  return { ...doc, steps, paths: doc.paths.filter((p) => ids.has(p.stepId)), areas: doc.areas?.filter((a) => ids.has(a.stepId)) };
 }
 
 /** A route that passes through `stepId` (keeping other choices). */
