@@ -4,9 +4,9 @@ import type { DrillDoc } from './types';
  * One color system for the whole app. Every color here has a job, and none of them is the red or blue of the
  * rink markings, so players, the puck and lines never blend into the centre line or the blue lines.
  *
- * - Teams: your team is gold, the other team is teal. They differ in hue and lightness, so they read apart for
+ * - Teams: offense is charcoal black, defense is orange. Very different in lightness, so they read apart for
  *   colour-blind players too, and on a phone at arm's length.
- * - Puck: black with a white rim (the only black thing on the ice by default). Cones: safety orange.
+ * - Puck: black with a white rim and much smaller than a player. Cones: orange triangles.
  * - Lines: a skater's line takes their team color; a pass or shot takes the passer's.
  * - Zones: violet by default, so shading never looks like a team.
  */
@@ -20,8 +20,8 @@ export interface TeamKit {
 
 /** Ready-made pairs for the two teams. The first is the default for new drills. */
 export const TEAM_KITS: TeamKit[] = [
+  { id: 'black-orange', name: 'Black / Orange', off: '#27303f', def: '#ff7a00' },
   { id: 'gold-teal', name: 'Gold / Teal', off: '#f5b700', def: '#0d9488' },
-  { id: 'orange-charcoal', name: 'Orange / Charcoal', off: '#ff7a00', def: '#27303f' },
   { id: 'green-purple', name: 'Green / Purple', off: '#2f9e44', def: '#7c3aed' },
   { id: 'gold-black', name: 'Gold / Black', off: '#f5b700', def: '#27303f' },
 ];

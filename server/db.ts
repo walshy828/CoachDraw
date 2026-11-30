@@ -83,3 +83,24 @@ if ((db.pragma('user_version', { simple: true }) as number) < 1) {
     db.pragma('user_version = 1');
   })();
 }
+
+// v2: the default pair became Black / Orange; drills still on the v1 default (gold / teal) follow it.
+if ((db.pragma('user_version', { simple: true }) as number) < 2) {
+  const V1 = { off: '#f5b700', def: '#0d9488' };
+  const rows = db.prepare('SELECT id, doc FROM drills').all() as { id: number; doc: string }[];
+  const update = db.prepare('UPDATE drills SET doc = ? WHERE id = ?');
+  db.transaction(() => {
+    for (const r of rows) {
+      try {
+        const doc = JSON.parse(r.doc) as DrillDoc;
+        const c = doc.colors;
+        if (c?.off?.toLowerCase() === V1.off && c?.def?.toLowerCase() === V1.def) {
+          update.run(JSON.stringify(recolorTeams(doc, DEFAULT_COLORS)), r.id);
+        }
+      } catch {
+        // leave unreadable drills alone
+      }
+    }
+    db.pragma('user_version = 2');
+  })();
+}
