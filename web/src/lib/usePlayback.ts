@@ -12,10 +12,12 @@ export interface Playback {
   t: number;
   speed: number;
   mode: PlayMode;
+  loop: boolean;
   stepIndex: number;
   frame: Frame;
   setSpeed: (s: number) => void;
   setMode: (m: PlayMode) => void;
+  setLoop: (v: boolean) => void;
   toggle: () => void;
   pause: () => void;
   stop: () => void;
@@ -34,7 +36,9 @@ export function usePlayback(doc: DrillDoc, editingStepIndex = 0): Playback {
   const [t, setT] = useState(0);
   const [speed, setSpeed] = useState(1);
   const [mode, setMode] = useState<PlayMode>('all');
-  const ref = useRef({ t: 0, speed: 1, mode: 'all' as PlayMode, tl: timeline });
+  const [loop, setLoop] = useState(false);
+  const ref = useRef({ t: 0, speed: 1, mode: 'all' as PlayMode, loop: false, tl: timeline });
+  ref.current.loop = loop;
   ref.current.speed = speed;
   ref.current.mode = mode;
   ref.current.tl = timeline;
@@ -56,6 +60,12 @@ export function usePlayback(doc: DrillDoc, editingStepIndex = 0): Playback {
       const limit = m === 'step' ? tl.starts[i] + tl.durations[i] : tl.total;
       const nt = ref.current.t + dt * sp;
       if (nt >= limit) {
+        if (ref.current.loop) {
+          // restart the whole drill, or just this step, and keep going
+          apply(m === 'step' ? tl.starts[i] : 0);
+          raf = requestAnimationFrame(tick);
+          return;
+        }
         apply(limit);
         setPlaying(false);
         return;
@@ -126,10 +136,12 @@ export function usePlayback(doc: DrillDoc, editingStepIndex = 0): Playback {
     t,
     speed,
     mode,
+    loop,
     stepIndex,
     frame,
     setSpeed,
     setMode,
+    setLoop,
     toggle,
     pause: () => setPlaying(false),
     stop: () => {

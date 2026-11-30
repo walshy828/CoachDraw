@@ -173,10 +173,12 @@ interface DrillViewProps extends Omit<React.SVGProps<SVGSVGElement>, 'viewBox' |
   rotated?: boolean;
   /** Drawn above everything else, in rink coordinates (viewer annotations). */
   overlay?: React.ReactNode;
+  /** Viewer "follow a player": everyone else and their lines fade back. */
+  focusId?: string | null;
 }
 
 export const DrillView = forwardRef<SVGSVGElement, DrillViewProps>(function DrillView(
-  { doc, view, frame, activeStepId = null, pathMode = 'all', selected = null, badges = false, timing = false, preview = null, rotated = false, overlay = null, ...svg },
+  { doc, view, frame, activeStepId = null, pathMode = 'all', selected = null, badges = false, timing = false, preview = null, rotated = false, overlay = null, focusId = null, ...svg },
   ref,
 ) {
   const stepIndex = new Map(doc.steps.map((s, i) => [s.id, i]));
@@ -198,6 +200,7 @@ export const DrillView = forwardRef<SVGSVGElement, DrillViewProps>(function Dril
           opacity = idx === activeIdx ? 1 : 0.28;
         }
       }
+      if (focusId && p.tokenId !== focusId) opacity *= p.kind === 'pass' || p.kind === 'shot' ? 0.5 : 0.15;
       return { p, idx, opacity };
     })
     .filter((x): x is { p: DrawPath; idx: number; opacity: number } => x !== null);
@@ -250,13 +253,14 @@ export const DrillView = forwardRef<SVGSVGElement, DrillViewProps>(function Dril
       {doc.tokens
         .filter((t) => t.kind !== 'puck')
         .map((t) => (
-          <TokenShape
-            key={t.id}
-            token={t}
-            doc={doc}
-            at={frame.pos[t.id] ?? t}
-            selected={selected?.kind === 'token' && selected.id === t.id}
-          />
+          <g key={t.id} opacity={focusId && t.id !== focusId ? 0.3 : 1}>
+            <TokenShape
+              token={t}
+              doc={doc}
+              at={frame.pos[t.id] ?? t}
+              selected={(selected?.kind === 'token' && selected.id === t.id) || focusId === t.id}
+            />
+          </g>
         ))}
       {puck && (
         <TokenShape

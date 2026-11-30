@@ -440,3 +440,14 @@ label > input, label > select, label > textarea { color: var(--ink); }
   .editor > :not(.print-only), .viewer > :not(.print-only) { display: none !important; }
   .print-only { display: block !important; }
 }
+
+/* viewer: follow-a-player pill and one-time hint */
+.v-follow { align-self: center; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; font-weight: 700; font-size: 14px; color: inherit; cursor: pointer; }
+.v-follow i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
+.v-follow.hint { font-weight: 600; font-size: 13px; cursor: default; pointer-events: none; opacity: .9; }
+
+/* phones: scrubber gets its own row so the extra chips never squeeze it */
+@media (max-width: 520px) {
+  .v-transport { flex-wrap: wrap; justify-content: center; border-radius: 28px; }
+  .v-scrub { order: -1; flex: 1 0 100%; }
+}

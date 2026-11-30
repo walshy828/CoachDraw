@@ -60,7 +60,7 @@ export function Canvas({ frame, readOnly, svgRef, activeIndex, playback, rotated
     | { type: 'drag'; id: string; dx: number; dy: number; moved: boolean; tap?: boolean }
     | { type: 'trigger'; pathId: string; moved: boolean }
     | { type: 'tap'; target: Hit }
-    | { type: 'draw'; raw: Pt[]; tokenId: string | null; color: string }
+    | { type: 'draw'; raw: Pt[]; tokenId: string | null; color: string; kind: PathKind }
     | null
   >(null);
   const press = useRef<{ timer: number; cx: number; cy: number } | null>(null);
@@ -170,24 +170,34 @@ export function Canvas({ frame, readOnly, svgRef, activeIndex, playback, rotated
     }
 
     if (tool.type === 'path') {
-      const tokenId = pickMover(p, tool.kind);
+      // "auto" reads the line type from where the drag starts: puck → pass, puck carrier → carry, anyone else → skate
+      let kind: PathKind;
+      if (tool.kind === 'auto') {
+        const grabbed = target?.kind === 'token' ? doc.tokens.find((t) => t.id === target.id) : undefined;
+        if (grabbed?.kind === 'puck') kind = 'pass';
+        else {
+          const who = pickMover(p, 'skate');
+          kind = who && who === frame.holder ? 'carry' : 'skate';
+        }
+      } else kind = tool.kind;
+      const tokenId = pickMover(p, kind);
       const mover = doc.tokens.find((t) => t.id === tokenId);
-      if (!tokenId && (tool.kind === 'pass' || tool.kind === 'shot')) {
+      if (!tokenId && (kind === 'pass' || kind === 'shot')) {
         s.notify('Add a puck first (Puck button) so passes and shots can be animated.');
       } else if (!tokenId) {
         s.notify('Start the line on a player to attach it. Unattached lines are drawn but do not animate.');
       }
       const holder = frame.holder ? doc.tokens.find((t) => t.id === frame.holder) : undefined;
       const color =
-        tool.kind === 'pass' || tool.kind === 'shot'
+        kind === 'pass' || kind === 'shot'
           ? holder
             ? tokenColor(doc, holder)
             : doc.colors[team]
           : mover
             ? tokenColor(doc, mover)
             : doc.colors[team];
-      const start = tool.kind !== 'pass' && tool.kind !== 'shot' && mover ? (frame.pos[mover.id] ?? p) : p;
-      gesture.current = { type: 'draw', raw: [start, p], tokenId, color };
+      const start = kind !== 'pass' && kind !== 'shot' && mover ? (frame.pos[mover.id] ?? p) : p;
+      gesture.current = { type: 'draw', raw: [start, p], tokenId, color, kind };
       setDraft({ points: [start, p], color });
       e.currentTarget.setPointerCapture(e.pointerId);
     }
@@ -243,17 +253,21 @@ export function Canvas({ frame, readOnly, svgRef, activeIndex, playback, rotated
     if (pathLength(g.raw) < 3) return;
     let points = cleanStroke(g.raw, cleanup);
     if (points.length < 2) return;
-    if (g.tokenId && tool.kind !== 'pass' && tool.kind !== 'shot') {
+    let kind = g.kind;
+    const last = points[points.length - 1];
+    // an auto pass that ends in the net is a shot
+    if (tool.kind === 'auto' && kind === 'pass' && Math.abs(last.y - RINK_W / 2) <= 7 && (last.x <= 14 || last.x >= RINK_L - 14)) kind = 'shot';
+    if (g.tokenId && kind !== 'pass' && kind !== 'shot') {
       // anchor the line exactly on the player's position at this step
       points = [g.raw[0], ...points.slice(1)];
-    } else if (tool.kind === 'pass' || tool.kind === 'shot') {
+    } else if (kind === 'pass' || kind === 'shot') {
       const puck = doc.tokens.find((t) => t.id === g.tokenId);
       if (puck) points = [frame.pos[puck.id] ?? points[0], ...points.slice(1)];
     }
     const path: DrawPath = {
       id: uid('p'),
       tokenId: g.tokenId,
-      kind: tool.kind,
+      kind,
       stepId: activeStepId,
       points,
       color: g.color,

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { FORMATIONS } from '../../../shared/formations';
 import type { PathKind, TokenKind } from '../../../shared/types';
 import { luminance } from '../rink/DrillView';
 import { Icon, LineGlyph } from '../ui/Icon';
@@ -22,7 +23,7 @@ const PATHS: { kind: PathKind; label: string; hint: string }[] = [
   { kind: 'shot', label: 'Shot', hint: 'Heavy line' },
 ];
 
-type Flyout = 'add' | 'draw' | null;
+type Flyout = 'add' | 'draw' | 'plays' | null;
 
 /** What the active tool is waiting for, shown as a pill over the ice so touch users always know the next tap. */
 export function toolHint(tool: Tool, team: 'off' | 'def'): string | null {
@@ -30,6 +31,7 @@ export function toolHint(tool: Tool, team: 'off' | 'def'): string | null {
     case 'token':
       return `Tap the ice to place ${tool.kind === 'puck' ? 'the puck' : tool.kind === 'cone' ? 'a cone' : `${teamName(team)} ${tool.label}`}`;
     case 'path':
+      if (tool.kind === 'auto') return 'Drag from a player to draw their path (from the puck for a pass)';
       return `Drag from ${tool.kind === 'pass' || tool.kind === 'shot' ? 'the puck' : 'a player'} to draw a ${tool.kind} line`;
     case 'erase':
       return 'Tap a player or line to delete it';
@@ -39,7 +41,7 @@ export function toolHint(tool: Tool, team: 'off' | 'def'): string | null {
 }
 
 export function Toolbar({ disabled }: { disabled: boolean }) {
-  const { tool, setTool, team, setTeam, cleanup, setCleanup, doc, addLineup } = useEditor();
+  const { tool, setTool, team, setTeam, cleanup, setCleanup, doc, addLineup, applyFormation } = useEditor();
   const [open, setOpen] = useState<Flyout>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const hasPuck = doc.tokens.some((t) => t.kind === 'puck');
@@ -75,9 +77,23 @@ export function Toolbar({ disabled }: { disabled: boolean }) {
         <span>Players</span>
       </button>
       <button
+        className={`rail-btn ${open === 'plays' ? 'open' : ''}`}
+        disabled={disabled}
+        onClick={() => setOpen(open === 'plays' ? null : 'plays')}
+        aria-expanded={open === 'plays'}
+        aria-label="Set plays"
+      >
+        <Icon name="steps" />
+        <span>Set plays</span>
+      </button>
+      <button
         className={`rail-btn ${tool.type === 'path' ? 'on' : ''} ${open === 'draw' ? 'open' : ''}`}
         disabled={disabled}
-        onClick={() => setOpen(open === 'draw' ? null : 'draw')}
+        onClick={() => {
+          // one tap arms the smart pen; the flyout is only for overriding the line type
+          if (tool.type !== 'path') setTool({ type: 'path', kind: 'auto' });
+          setOpen(open === 'draw' ? null : 'draw');
+        }}
         aria-expanded={open === 'draw'}
         aria-label="Draw movement"
       >
@@ -134,8 +150,37 @@ export function Toolbar({ disabled }: { disabled: boolean }) {
         </div>
       )}
 
+      {open === 'plays' && (
+        <div className="flyout" role="group" aria-label="Set plays">
+          {FORMATIONS.map((f) => (
+            <button
+              key={f.id}
+              className="line-opt"
+              onClick={() => {
+                if (doc.tokens.length && !window.confirm('Replace the players and lines on the ice with this setup?')) return;
+                applyFormation(f);
+                setOpen(null);
+              }}
+            >
+              <Icon name="player" />
+              <span>
+                <b>{f.name}</b>
+                <small>{f.blurb}</small>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {open === 'draw' && (
         <div className="flyout" role="group" aria-label="Draw movement">
+          <button className={`line-opt ${tool.type === 'path' && tool.kind === 'auto' ? 'on' : ''}`} onClick={() => pick({ type: 'path', kind: 'auto' })}>
+            <Icon name="draw" />
+            <span>
+              <b>Auto</b>
+              <small>Skate, carry, pass or shot, picked for you</small>
+            </span>
+          </button>
           {PATHS.map((p) => {
             const needsPuck = (p.kind === 'pass' || p.kind === 'shot') && !hasPuck;
             return (

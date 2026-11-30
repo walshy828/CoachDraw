@@ -10,6 +10,8 @@ import { INK_COLORS, INK_WIDTHS, InkLayer, useInk } from './ink';
 
 const SPEEDS = [0.5, 1, 2];
 const HIDE_AFTER_MS = 3500;
+const HINT_KEY = 'coachdraw.followHint';
+const SWIPE_PX = 70;
 
 interface Props {
   drill: Drill;
@@ -34,6 +36,10 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
   const [palette, setPalette] = useState(false);
   const [notes, setNotes] = useState(false);
   const [bump, setBump] = useState(0);
+  const [focus, setFocus] = useState<string | null>(null);
+  const [hint, setHint] = useState(() => localStorage.getItem(HINT_KEY) !== '1');
+  const swipe = useRef<{ x: number; y: number; id: number } | null>(null);
+  const swiped = useRef(false);
   const sheet = useRef<SVGSVGElement | null>(null);
 
   const step = doc.steps[pb.stepIndex];
@@ -69,8 +75,6 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
 
   const toggleRef = useRef(pb.toggle);
   toggleRef.current = pb.toggle;
-  const navRef = useRef({ next: pb.next, prev: pb.prev });
-  navRef.current = { next: pb.next, prev: pb.prev };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
@@ -78,11 +82,12 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
       if (e.key === ' ' && el.tagName !== 'BUTTON') {
         e.preventDefault();
         toggleRef.current();
-      } else if (e.key === 'ArrowRight') navRef.current.next();
-      else if (e.key === 'ArrowLeft') navRef.current.prev();
+      } else if (e.key === 'ArrowRight') navRef2.current.goNext();
+      else if (e.key === 'ArrowLeft') navRef2.current.goPrev();
       else if (e.key === 'Escape') {
         setDrawing(false);
         setNotes(false);
+        setFocus(null);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -107,6 +112,42 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
   const pct = pb.timeline.total > 0 ? (pb.t / pb.timeline.total) * 100 : 0;
   const nextSpeed = () => pb.setSpeed(SPEEDS[(SPEEDS.indexOf(pb.speed) + 1) % SPEEDS.length]);
 
+  // in "pause after each step" mode the arrows play the next/previous step straight away
+  const stepMode = pb.mode === 'step';
+  const goNext = () => (stepMode ? pb.playStep(Math.min(doc.steps.length - 1, pb.stepIndex + 1)) : pb.next());
+  const goPrev = () => {
+    if (!stepMode) return pb.prev();
+    const within = pb.active && pb.t - (pb.timeline.starts[pb.stepIndex] ?? 0) > 0.3;
+    pb.playStep(Math.max(0, within ? pb.stepIndex : pb.stepIndex - 1));
+  };
+  const navRef2 = useRef({ goNext, goPrev });
+  navRef2.current = { goNext, goPrev };
+
+  const focused = doc.tokens.find((t) => t.id === focus);
+  const focusName = focused ? `${focused.team === 'off' ? 'Offense' : 'Defense'} ${focused.label}`.trim() : '';
+  const clearHint = () => {
+    setHint(false);
+    localStorage.setItem(HINT_KEY, '1');
+  };
+
+  /** Tap a skater to follow them; tap them again to release. */
+  const onStageTap = (e: React.MouseEvent) => {
+    if (drawing) return;
+    if (swiped.current) {
+      swiped.current = false;
+      return;
+    }
+    const el = (e.target as Element).closest?.('[data-kind="token"]') as SVGElement | null;
+    const tok = el && doc.tokens.find((t) => t.id === el.dataset.id);
+    if (tok && (tok.kind === 'player' || tok.kind === 'goalie')) {
+      setFocus((f) => (f === tok.id ? null : tok.id));
+      clearHint();
+      return;
+    }
+    if (notes) return setNotes(false);
+    chrome ? setChrome(false) : poke();
+  };
+
   const pointerHandlers = drawing
     ? {
         onPointerDown: (e: React.PointerEvent<SVGSVGElement>) => ink.handlers.onPointerDown(e, () => setPalette(false)),
@@ -121,10 +162,21 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
       <div
         className="viewer-stage"
         ref={fit.ref}
-        onClick={() => {
-          if (drawing) return;
-          if (notes) return setNotes(false);
-          chrome ? setChrome(false) : poke();
+        onClick={onStageTap}
+        onPointerDown={(e) => {
+          swiped.current = false;
+          swipe.current = drawing ? null : { x: e.clientX, y: e.clientY, id: e.pointerId };
+        }}
+        onPointerUp={(e) => {
+          const g = swipe.current;
+          swipe.current = null;
+          if (!g || g.id !== e.pointerId) return;
+          const dx = e.clientX - g.x;
+          if (Math.abs(dx) < SWIPE_PX || Math.abs(e.clientY - g.y) > Math.abs(dx) * 0.6) return;
+          // swipe left = next step, swipe right = back, like turning pages of a playbook
+          swiped.current = true;
+          dx < 0 ? goNext() : goPrev();
+          poke();
         }}
       >
         <DrillView
@@ -133,6 +185,7 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
           frame={pb.frame}
           activeStepId={step?.id}
           pathMode={pb.active ? 'upto-active' : 'all'}
+          focusId={focus}
           badges
           rotated={fit.rotated}
           className={`rink-svg ${drawing ? 'inking' : ''}`}
@@ -180,6 +233,14 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
 
       {/* bottom: coaching point + transport */}
       <footer className="v-bottom">
+        {focused ? (
+          <button className="v-follow glass" onClick={() => setFocus(null)} aria-label="Stop following">
+            <i style={{ background: focused.color ?? doc.colors[focused.team] }} />
+            Following {focusName} <span aria-hidden="true">✕</span>
+          </button>
+        ) : (
+          hint && chrome && !drawing && <div className="v-follow glass hint">Tap a player to follow them</div>
+        )}
         {step && (step.title || step.caption) && (
           <button className="v-caption glass" onClick={() => setNotes(true)} aria-label="Open steps">
             <b>
@@ -190,13 +251,13 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
           </button>
         )}
         <div className="v-transport glass">
-          <button className="round" aria-label="Previous step" onClick={() => (pb.prev(), poke())}>
+          <button className="round" aria-label="Previous step" onClick={() => (goPrev(), poke())}>
             <Icon name="prev" />
           </button>
           <button className="round play" aria-label={pb.playing ? 'Pause' : 'Play'} onClick={() => (pb.toggle(), poke())}>
             <Icon name={pb.playing ? 'pause' : 'play'} size={28} />
           </button>
-          <button className="round" aria-label="Next step" onClick={() => (pb.next(), poke())} disabled={pb.stepIndex >= doc.steps.length - 1}>
+          <button className="round" aria-label="Next step" onClick={() => (goNext(), poke())} disabled={pb.stepIndex >= doc.steps.length - 1}>
             <Icon name="next" />
           </button>
           <div className="v-scrub">
@@ -215,6 +276,18 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
           </div>
           <button className="chip-btn" onClick={() => (nextSpeed(), poke())} aria-label={`Playback speed ${pb.speed}×`}>
             {pb.speed}×
+          </button>
+          <button
+            className={`chip-btn mode ${stepMode ? 'on' : ''}`}
+            onClick={() => (pb.setMode(stepMode ? 'all' : 'step'), poke())}
+            aria-pressed={stepMode}
+            aria-label={stepMode ? 'Pausing after each step' : 'Playing all steps'}
+            title="Pause after each step so you can explain it"
+          >
+            {stepMode ? 'Step' : 'All'}
+          </button>
+          <button className={`chip-btn ${pb.loop ? 'on' : ''}`} onClick={() => (pb.setLoop(!pb.loop), poke())} aria-pressed={pb.loop} aria-label="Loop" title="Loop">
+            ↻
           </button>
         </div>
       </footer>

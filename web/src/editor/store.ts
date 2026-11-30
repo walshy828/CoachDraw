@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { Drill, DrillDoc, DrillMeta, DrawPath, PathKind, Team, Token, TokenKind } from '../../../shared/types';
+import { placeFormation, type Formation } from '../../../shared/formations';
 import { DEFAULT_COLORS, UNIQUE_POSITIONS } from '../../../shared/types';
 import type { Selection } from '../rink/DrillView';
 
@@ -7,7 +8,8 @@ export type Tool =
   | { type: 'select' }
   | { type: 'erase' }
   | { type: 'token'; kind: TokenKind; label: string }
-  | { type: 'path'; kind: PathKind };
+  /** 'auto' picks the line type from where the drag starts: puck → pass, puck carrier → carry, otherwise skate. */
+  | { type: 'path'; kind: PathKind | 'auto' };
 
 export const uid = (p: string) => `${p}${Math.random().toString(36).slice(2, 9)}`;
 
@@ -86,6 +88,7 @@ interface EditorState {
   setPosition: (id: string, label: string) => void;
   setTokenTeam: (id: string, team: Team) => void;
   addLineup: () => void;
+  applyFormation: (f: Formation) => void;
   removeToken: (id: string) => void;
   removePath: (id: string) => void;
   addStep: () => void;
@@ -265,6 +268,15 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
     const tokens: Token[] = missing.map(([label, team, x, y]) => ({ id: uid('t'), kind: 'player', label, team, x, y }));
     edit((d) => ({ ...d, tokens: [...d.tokens, ...tokens] }));
+  },
+
+  applyFormation: (f: Formation) => {
+    const { meta, edit } = get();
+    const placed = placeFormation(f, meta.rinkView);
+    const tokens: Token[] = placed.tokens.map((t) => ({ id: uid('t'), kind: t.kind, label: t.label, team: t.team, x: t.x, y: t.y }));
+    if (placed.puck) tokens.push({ id: uid('t'), kind: 'puck', label: '', team: 'off', x: placed.puck.x, y: placed.puck.y });
+    edit((d) => ({ ...d, tokens, paths: [] }));
+    set({ activeStepId: get().doc.steps[0].id, selection: null, tool: { type: 'select' }, notice: `${f.name} set up. Choose Draw and drag from a player to show where they go.` });
   },
 
   removeToken: (id) =>
