@@ -2,6 +2,37 @@ import type { ReactNode } from 'react';
 
 const SHAPES = {
   back: <path d="M15 5l-7 7 7 7" />,
+  search: (
+    <>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M16 16l4.5 4.5" />
+    </>
+  ),
+  copy: (
+    <>
+      <rect x="8" y="8" width="12" height="12" rx="2.5" />
+      <path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2" />
+    </>
+  ),
+  trash: (
+    <>
+      <path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13" />
+      <path d="M10 11v5.5M14 11v5.5" />
+    </>
+  ),
+  upload: (
+    <>
+      <path d="M12 15V4M7.5 8.5L12 4l4.5 4.5" />
+      <path d="M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3" />
+    </>
+  ),
+  logout: (
+    <>
+      <path d="M14 4h4a2 2 0 012 2v12a2 2 0 01-2 2h-4" />
+      <path d="M10 16l-4-4 4-4M6 12h10" />
+    </>
+  ),
+
   close: <path d="M6 6l12 12M18 6L6 18" />,
   plus: <path d="M12 5v14M5 12h14" />,
   check: <path d="M5 12l5 5 9-10" />,
@@ -191,6 +222,19 @@ export function LineGlyph({ kind }: { kind: 'skate' | 'carry' | 'back' | 'pass' 
       ) : (
         head
       )}
+    </svg>
+  );
+}
+
+/** The CoachDraw mark: a puck on the ice with a play arrow, in the app's gold and ice-cyan. */
+export function Logo({ size = 32 }: { size?: number }) {
+  return (
+    <svg className="logo" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="9" fill="#0b1320" />
+      <path d="M7 22c4-1 6-9 12-10" fill="none" stroke="#06b6d4" strokeWidth="2.4" strokeLinecap="round" strokeDasharray="3 2.6" />
+      <path d="M19.5 8.5l5 3.2-5.4 2.6z" fill="#06b6d4" />
+      <ellipse cx="9" cy="23.5" rx="4.6" ry="2.4" fill="#f5b700" />
+      <ellipse cx="9" cy="22.4" rx="4.6" ry="2.4" fill="#ffd24d" />
     </svg>
   );
 }

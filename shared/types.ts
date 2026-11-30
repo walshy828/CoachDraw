@@ -153,7 +153,7 @@ export const CATEGORIES = [
   'Other',
 ] as const;
 
-export const DEFAULT_COLORS = { off: '#f2b705', def: '#d62839' };
+export { DEFAULT_COLORS } from './palette';
 
 /** Positions where a team may only have one player on the ice. */
 export const UNIQUE_POSITIONS = ['C', 'LW', 'RW', 'LD', 'RD', 'G'] as const;

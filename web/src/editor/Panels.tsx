@@ -3,6 +3,7 @@ import { buildTimeline, PACES, paceForAge, wouldCycle } from '../../../shared/pl
 import { playerJobs } from '../../../shared/roles';
 import { routeSteps, routeTo, trunk } from '../../../shared/reads';
 import { CATEGORIES, type DrawPath, type DrillDoc, type Pace, type PathKind, type Team } from '../../../shared/types';
+import { AGE_GROUPS, categoryColor, PALETTE, TEAM_KITS } from '../../../shared/palette';
 import { isSkaterOrGoalie, isUniquePosition, useEditor, useViewDoc } from './store';
 
 export const pathLabel = (doc: DrillDoc, p: DrawPath) => {
@@ -114,7 +115,7 @@ function TimingSection({ path }: { path: DrawPath }) {
   );
 }
 
-export const PALETTE = ['#f2b705', '#d62839', '#1b6ec2', '#0b3c6f', '#111111', '#2e7d32', '#ff8a00', '#7ed321', '#e91e8c', '#8e44ad'];
+export { PALETTE };
 
 function Swatches({ value, onPick }: { value?: string; onPick: (c: string) => void }) {
   return (
@@ -358,57 +359,109 @@ export function InspectorPanel() {
   }
   return (
     <div className="panel-body">
-      <h3>Team colors</h3>
-      <div>
-        <span className="lbl">Offense</span>
-        <Swatches value={doc.colors.off} onPick={(c) => edit((d) => ({ ...d, colors: { ...d.colors, off: c } }))} />
-      </div>
-      <div>
-        <span className="lbl">Defense</span>
-        <Swatches value={doc.colors.def} onPick={(c) => edit((d) => ({ ...d, colors: { ...d.colors, def: c } }))} />
-      </div>
+      <TeamColors />
       <p className="hint">Select a player or line on the ice to edit it. Delete removes the selection; ⌘/Ctrl+Z undoes.</p>
     </div>
   );
 }
 
-export function DetailsPanel() {
+/** One-tap team color kits, plus fine-tuning each team. Changing a team recolors its players and lines. */
+export function TeamColors() {
+  const { doc, setTeamColors } = useEditor();
+  const cur = doc.colors;
+  return (
+    <div className="field-group">
+      <span className="lbl">Team colors</span>
+      <div className="kits">
+        {TEAM_KITS.map((k) => {
+          const on = k.off.toLowerCase() === cur.off.toLowerCase() && k.def.toLowerCase() === cur.def.toLowerCase();
+          return (
+            <button key={k.id} className={`kit ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => setTeamColors({ off: k.off, def: k.def })}>
+              <span className="kit-dots">
+                <i style={{ background: k.off }} />
+                <i style={{ background: k.def }} />
+              </span>
+              <small>{k.name}</small>
+            </button>
+          );
+        })}
+      </div>
+      <div>
+        <span className="lbl">Offense</span>
+        <Swatches value={cur.off} onPick={(c) => setTeamColors({ ...cur, off: c })} />
+      </div>
+      <div>
+        <span className="lbl">Defense</span>
+        <Swatches value={cur.def} onPick={(c) => setTeamColors({ ...cur, def: c })} />
+      </div>
+    </div>
+  );
+}
+
+export function DetailsPanel({ autoFocus = false }: { autoFocus?: boolean }) {
   const { meta, setMeta, doc, edit } = useEditor();
   const pace = doc.pace ?? 'adult';
   const suggested = paceForAge(meta.ageGroup);
   const setPace = (p: Pace) => edit((d) => ({ ...d, pace: p === 'adult' ? undefined : p }));
+  const cats = [...new Set([...CATEGORIES, meta.category].filter(Boolean))];
+  const mins = meta.durationMin || 0;
   return (
     <div className="panel-body">
       <label>
         Drill name
-        <input value={meta.name} onChange={(e) => setMeta({ name: e.target.value })} />
+        <input
+          value={meta.name}
+          autoFocus={autoFocus}
+          onFocus={(e) => autoFocus && e.currentTarget.select()}
+          onChange={(e) => setMeta({ name: e.target.value })}
+        />
       </label>
+      <div className="field-group">
+        <span className="lbl">Category</span>
+        <div className="cat-grid" role="radiogroup" aria-label="Category">
+          {cats.map((c) => (
+            <button
+              key={c}
+              role="radio"
+              aria-checked={meta.category === c}
+              className={`cat-chip ${meta.category === c ? 'on' : ''}`}
+              style={{ '--cat': categoryColor(c) } as React.CSSProperties}
+              onClick={() => setMeta({ category: c })}
+            >
+              <i />
+              {c}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="field-group">
+        <span className="lbl">Age group</span>
+        <div className="chip-row" role="group" aria-label="Age group">
+          {AGE_GROUPS.map((a) => (
+            <button key={a} className={`chip ${meta.ageGroup === a ? 'on' : ''}`} aria-pressed={meta.ageGroup === a} onClick={() => setMeta({ ageGroup: meta.ageGroup === a ? '' : a })}>
+              {a}
+            </button>
+          ))}
+        </div>
+        <input value={meta.ageGroup} onChange={(e) => setMeta({ ageGroup: e.target.value })} placeholder="Or type one, e.g. U14 – U16" aria-label="Age group" />
+      </div>
+      <div className="field-group">
+        <span className="lbl">Minutes</span>
+        <div className="stepper">
+          <button aria-label="Fewer minutes" onClick={() => setMeta({ durationMin: Math.max(0, mins - 1) })}>−</button>
+          <input type="number" min={0} max={600} value={mins} aria-label="Minutes" onChange={(e) => setMeta({ durationMin: Number(e.target.value) || 0 })} />
+          <button aria-label="More minutes" onClick={() => setMeta({ durationMin: Math.min(600, mins + 1) })}>+</button>
+        </div>
+      </div>
       <label>
         Description
-        <textarea rows={4} value={meta.description} onChange={(e) => setMeta({ description: e.target.value })} />
+        <textarea rows={3} value={meta.description} placeholder="What the drill is for, in a sentence or two" onChange={(e) => setMeta({ description: e.target.value })} />
       </label>
       <label>
         Notes / what to follow
-        <textarea rows={6} value={meta.notes} onChange={(e) => setMeta({ notes: e.target.value })} />
+        <textarea rows={5} value={meta.notes} placeholder="Key points, progressions, what to watch for" onChange={(e) => setMeta({ notes: e.target.value })} />
       </label>
-      <label>
-        Category
-        <select value={meta.category} onChange={(e) => setMeta({ category: e.target.value })}>
-          {[...new Set([meta.category, ...CATEGORIES])].map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
-      </label>
-      <div className="two">
-        <label>
-          Age group
-          <input value={meta.ageGroup} onChange={(e) => setMeta({ ageGroup: e.target.value })} placeholder="e.g. U14" />
-        </label>
-        <label>
-          Minutes
-          <input type="number" min={0} max={600} value={meta.durationMin} onChange={(e) => setMeta({ durationMin: Number(e.target.value) || 0 })} />
-        </label>
-      </div>
+      <TeamColors />
       <label>
         Playback pace
         <select value={pace} onChange={(e) => setPace(e.target.value as Pace)}>

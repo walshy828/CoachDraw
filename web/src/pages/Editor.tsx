@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Canvas } from '../editor/Canvas';
 import { Dock } from '../editor/Dock';
 import { DrillSheet } from '../editor/DrillSheet';
@@ -13,6 +13,7 @@ import { readsOnRoute } from '../../../shared/reads';
 import { api } from '../lib/api';
 import { useFitRotation } from '../lib/useFitRotation';
 import { usePlayback } from '../lib/usePlayback';
+import { TokenScale } from '../rink/DrillView';
 
 export default function EditorPage() {
   const { id } = useParams();
@@ -21,7 +22,10 @@ export default function EditorPage() {
   const { doc, meta, dirty, notice, activeStepId } = s;
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<SheetTab | null>(null);
+  const [params, setParams] = useSearchParams();
+  const isNew = params.has('new');
+  // a brand-new drill opens on its details so it gets a name and category straight away
+  const [sheet, setSheet] = useState<SheetTab | null>(isNew ? 'details' : null);
   const [turn, setTurn] = useState<boolean | null>(null);
   const [saving, setSaving] = useState<'idle' | 'saving' | 'error'>('idle');
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -160,6 +164,7 @@ export default function EditorPage() {
 
       <main className="stage">
         <div className="canvas-wrap" ref={fit.ref}>
+          <TokenScale.Provider value={fit.tokenScale}>
           <Canvas
             frame={pb.frame}
             readOnly={pb.active}
@@ -171,6 +176,7 @@ export default function EditorPage() {
             progress={pb.progress}
             viewDoc={viewDoc}
           />
+          </TokenScale.Provider>
         </div>
         <div className="msgs">
           {hint && (
@@ -203,11 +209,18 @@ export default function EditorPage() {
       />
 
       {sheet && (
-        <Sheet tab={sheet} onTab={setSheet} onClose={() => setSheet(null)}>
+        <Sheet
+          tab={sheet}
+          onTab={setSheet}
+          onClose={() => {
+            setSheet(null);
+            if (isNew) setParams({}, { replace: true });
+          }}
+        >
           {sheet === 'steps' && <StepsPanel onSelect={selectStep} />}
           {sheet === 'timing' && <StepTimeline pb={pb} stepIndex={activeIndex} />}
           {sheet === 'inspect' && <InspectorPanel />}
-          {sheet === 'details' && <DetailsPanel />}
+          {sheet === 'details' && <DetailsPanel autoFocus={isNew} />}
         </Sheet>
       )}
 

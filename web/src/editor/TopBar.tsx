@@ -4,6 +4,7 @@ import type { RinkView } from '../../../shared/types';
 import { api } from '../lib/api';
 import { download, exportPng, safeName } from '../lib/exportImage';
 import { Icon } from '../ui/Icon';
+import { categoryColor } from '../../../shared/palette';
 import { useEditor } from './store';
 
 const VIEWS: [RinkView, string][] = [
@@ -68,7 +69,14 @@ export function TopBar({ saving, playing, rotated, onRotate, onSave, onBack, onD
         >
           <Icon name="back" />
         </Link>
-        <input className="title-input" value={meta.name} onChange={(e) => s.setMeta({ name: e.target.value })} aria-label="Drill name" />
+        <button className="title-btn" onClick={onDetails} aria-label={`Drill details: ${meta.name || 'Untitled drill'}, ${meta.category}. Tap to rename or categorize`}>
+          <b>{meta.name || 'Untitled drill'}</b>
+          <span className="cat-tag" style={{ '--cat': categoryColor(meta.category) } as React.CSSProperties}>
+            <i />
+            {meta.category || 'Set category'}
+            {meta.ageGroup && <em> · {meta.ageGroup}</em>}
+          </span>
+        </button>
         <button className={`save-dot ${state}`} onClick={onSave} aria-label={stateText} title={stateText}>
           <i />
           <span>{stateText}</span>
@@ -111,7 +119,7 @@ export function TopBar({ saving, playing, rotated, onRotate, onSave, onBack, onD
               }}
             >
               <Icon name="info" size={20} />
-              <span>Drill details & notes</span>
+              <span>Name, category & notes</span>
             </button>
 
             <h5>Share</h5>

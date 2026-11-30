@@ -14,7 +14,8 @@ export interface Stroke {
   fading?: boolean;
 }
 
-export const INK_COLORS = ['#e5322d', '#1b5fd6', '#111111', '#1f9d55', '#ff8a00', '#8e44ad'];
+export { INK_COLORS } from '../../../shared/palette';
+import { INK_COLORS } from '../../../shared/palette';
 export const INK_WIDTHS = [0.7, 1.4, 2.6];
 const MIN_STEP = 0.35;
 const LASER_LINGER_MS = 1700;

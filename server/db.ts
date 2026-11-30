@@ -1,6 +1,8 @@
 import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import path from 'node:path';
+import { DEFAULT_COLORS, recolorTeams } from '../shared/palette';
+import type { DrillDoc } from '../shared/types';
 
 const dataDir = process.env.DATA_DIR ?? path.resolve('data');
 fs.mkdirSync(dataDir, { recursive: true });
@@ -59,3 +61,25 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS practices_owner ON practices(owner_id);
 `);
+
+// v1: team colors moved off the rink's red (old default defense was red, the same as the centre and goal lines).
+// Drills still on the old default pair move to the new default kit, lines and links included.
+if ((db.pragma('user_version', { simple: true }) as number) < 1) {
+  const OLD = { off: '#f2b705', def: '#d62839' };
+  const rows = db.prepare('SELECT id, doc FROM drills').all() as { id: number; doc: string }[];
+  const update = db.prepare('UPDATE drills SET doc = ? WHERE id = ?');
+  db.transaction(() => {
+    for (const r of rows) {
+      try {
+        const doc = JSON.parse(r.doc) as DrillDoc;
+        const c = doc.colors;
+        if (c?.off?.toLowerCase() === OLD.off && c?.def?.toLowerCase() === OLD.def) {
+          update.run(JSON.stringify(recolorTeams(doc, DEFAULT_COLORS)), r.id);
+        }
+      } catch {
+        // leave unreadable drills alone
+      }
+    }
+    db.pragma('user_version = 1');
+  })();
+}

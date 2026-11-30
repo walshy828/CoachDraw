@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import type { Drill, Practice } from '../../../shared/types';
 import { api } from '../lib/api';
 import { clock, longDate, totalMinutes } from '../practice/time';
+import { CardMenu } from '../ui/CardMenu';
+import { Icon } from '../ui/Icon';
 
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
@@ -24,14 +26,16 @@ export function PracticeList({ drills }: { drills: Drill[] | null }) {
 
   return (
     <>
-      <div className="lib-controls">
-        <p className="muted" style={{ margin: 0 }}>
-          Line up drills for a practice, set the minutes, then send the team one link.
-        </p>
-        <div className="spacer" />
-        <button className="btn primary" onClick={create}>
-          + New practice
-        </button>
+      <div className="lib-head">
+        <div className="lib-title">
+          <h1>Practices</h1>
+          <span className="muted">Line up drills, set the minutes, then send the team one link.</span>
+        </div>
+        <div className="menu new-menu">
+          <button className="btn primary new-btn" onClick={create}>
+            <Icon name="plus" size={20} /> <span>New practice</span>
+          </button>
+        </div>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       {list && list.length === 0 && (
@@ -69,24 +73,30 @@ export function PracticeList({ drills }: { drills: Drill[] | null }) {
                 ))}
                 {p.items.length > 5 && <li className="muted">+{p.items.length - 5} more</li>}
               </ol>
-              <div className="row">
+              <div className="row dc-actions">
                 <button className="btn primary" onClick={() => nav(`/practice/${p.id}/view`)} disabled={!p.items.length}>
                   Team view
                 </button>
                 <button className="btn" onClick={() => nav(`/practice/${p.id}`)}>
                   Edit
                 </button>
-                <button
-                  className="btn danger"
-                  onClick={async () => {
-                    if (confirm(`Delete “${p.title}”? Its drills stay in your library.`)) {
-                      await api.deletePractice(p.id);
-                      refresh();
-                    }
-                  }}
-                >
-                  Delete
-                </button>
+                <div className="spacer" />
+                <CardMenu
+                  label={`More actions for ${p.title}`}
+                  items={[
+                    {
+                      label: 'Delete practice',
+                      icon: 'trash',
+                      danger: true,
+                      onClick: async () => {
+                        if (confirm(`Delete “${p.title}”? Its drills stay in your library.`)) {
+                          await api.deletePractice(p.id);
+                          refresh();
+                        }
+                      },
+                    },
+                  ]}
+                />
               </div>
             </article>
           );

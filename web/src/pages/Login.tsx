@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api, type User } from '../lib/api';
+import { Logo } from '../ui/Icon';
 
 export default function LoginPage({ onAuth }: { onAuth: (u: User) => void }) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
@@ -25,7 +26,12 @@ export default function LoginPage({ onAuth }: { onAuth: (u: User) => void }) {
   return (
     <div className="login">
       <form className="card login-card" onSubmit={submit}>
-        <h1>🏒 CoachDraw</h1>
+        <h1 className="brand">
+          <Logo size={40} />
+          <span>
+            Coach<b>Draw</b>
+          </span>
+        </h1>
         <p className="muted">Plan, draw and animate hockey drills.</p>
         {mode === 'register' && (
           <label>

@@ -7,7 +7,7 @@ const SIMPLIFY_FT = 0.8;
 export const LINK_PICK_FT = 5;
 export const MAX_LINK = 6;
 
-export const ZONE_COLORS = ['#2b7fff', '#1f9d55', '#e5322d', '#ff8a00', '#8e44ad', '#111111'];
+export { ZONE_COLORS } from './palette';
 
 /** Turn a hand-drawn loop into a zone outline, or null if it is too small to be a zone. */
 export function zoneFromStroke(raw: Pt[]): Pt[] | null {

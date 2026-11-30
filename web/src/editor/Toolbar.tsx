@@ -137,7 +137,7 @@ export function Toolbar({ disabled }: { disabled: boolean }) {
                   title={taken ? `${teamName(team)} ${p.label} is already on the ice` : `Place ${teamName(team)} ${p.title}`}
                   onClick={() => pick({ type: 'token', kind: p.kind, label: p.label })}
                 >
-                  <b className="dot" style={{ background: doc.colors[team], color: luminance(doc.colors[team]) < 0.55 ? '#fff' : '#111' }}>{p.label}</b>
+                  <b className={`dot ${p.kind === 'goalie' ? 'goalie' : ''}`} style={{ background: doc.colors[team], color: luminance(doc.colors[team]) < 0.55 ? '#fff' : '#111' }}>{p.label}</b>
                 </button>
               );
             })}

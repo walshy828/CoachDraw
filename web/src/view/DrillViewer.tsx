@@ -4,9 +4,9 @@ import { DrillSheet } from '../editor/DrillSheet';
 import { exportPng, safeName } from '../lib/exportImage';
 import { useFitRotation } from '../lib/useFitRotation';
 import { usePlayback } from '../lib/usePlayback';
-import { DrillView, tokenColor } from '../rink/DrillView';
+import { DrillView, tokenColor, TokenScale } from '../rink/DrillView';
 import { playerJobs } from '../../../shared/roles';
-import { Icon } from '../ui/Icon';
+import { Icon, Logo } from '../ui/Icon';
 import { INK_COLORS, INK_WIDTHS, InkLayer, useInk } from './ink';
 import { QuizCard, QuizLayer, useQuiz } from './quiz';
 import { fmtTime, RecordBar, ReplayBar, SaveTake, useRecorder, useReplay, type Take } from './talk';
@@ -270,6 +270,7 @@ export function DrillViewer({ drill, onExit, onEdit, talk, practice }: Props) {
           poke();
         }}
       >
+        <TokenScale.Provider value={fit.tokenScale}>
         <DrillView
           doc={doc}
           view={drill.rinkView}
@@ -291,6 +292,7 @@ export function DrillViewer({ drill, onExit, onEdit, talk, practice }: Props) {
           }
           {...pointerHandlers}
         />
+        </TokenScale.Provider>
       </div>
 
       <div className="viewer-progress" aria-hidden="true">
@@ -305,7 +307,7 @@ export function DrillViewer({ drill, onExit, onEdit, talk, practice }: Props) {
               <Icon name="back" />
             </button>
           )}
-          {!onExit && <span className="brand" aria-hidden="true">🏒</span>}
+          {!onExit && <span className="brand" aria-hidden="true"><Logo size={30} /></span>}
           <h1 className="shared-title">{drill.name}</h1>
           {practice && (
             <span className="v-practice-nav nav-top">

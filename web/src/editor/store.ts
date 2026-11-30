@@ -4,6 +4,7 @@ import { placeFormation, type Formation } from '../../../shared/formations';
 import { addRead, normalizeReads, optionOf, removeOption, routeDoc, routeTo, sequenceOf, trunk, type Route } from '../../../shared/reads';
 import { useMemo } from 'react';
 import { DEFAULT_COLORS, UNIQUE_POSITIONS } from '../../../shared/types';
+import { recolorTeams } from '../../../shared/palette';
 import type { Selection } from '../rink/DrillView';
 
 export type Tool =
@@ -93,6 +94,8 @@ interface EditorState {
   placeToken: (spec: TokenSpec, team: Team, x: number, y: number) => string | null;
   setPosition: (id: string, label: string) => void;
   setTokenTeam: (id: string, team: Team) => void;
+  /** New team colors, carried through to the players and lines still using the old ones. */
+  setTeamColors: (colors: { off: string; def: string }) => void;
   addLineup: () => void;
   applyFormation: (f: Formation) => void;
   removeToken: (id: string) => void;
@@ -268,6 +271,8 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
     edit((d) => ({ ...d, tokens: d.tokens.map((x) => (x.id === id ? { ...x, team, color: undefined } : x)) }));
   },
+
+  setTeamColors: (colors) => get().edit((d) => recolorTeams(d, colors)),
 
   addLineup: () => {
     const { doc, meta, edit } = get();

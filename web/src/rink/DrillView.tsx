@@ -1,9 +1,10 @@
-import { forwardRef, useMemo } from 'react';
+import { createContext, forwardRef, useContext, useMemo } from 'react';
 import { pathLength, pointAt, slicePath } from '../../../shared/geometry';
 import { timingMarkers, type Frame } from '../../../shared/playback';
 import { areaOutline, areasForStep, centroid } from '../../../shared/areas';
 import type { Area, DrawPath, DrillDoc, PathKind, Pt, RinkView, Token } from '../../../shared/types';
 import { Rink, useRotated } from './Rink';
+import { SELECT_COLOR } from '../../../shared/palette';
 
 export type Selection = { kind: 'token' | 'path' | 'area'; id: string } | null;
 export type PathMode = 'all' | 'upto-active' | 'active-only';
@@ -31,6 +32,9 @@ export function luminance(hex: string) {
   const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
   return 0.299 * r + 0.587 * g + 0.114 * b;
 }
+
+/** Enlarges players and the puck on small screens (see tokenScaleFor). Positions on the ice are unchanged. */
+export const TokenScale = createContext(1);
 
 export const tokenColor = (doc: DrillDoc, t: Token) => t.color ?? doc.colors[t.team];
 
@@ -87,7 +91,7 @@ export function PathShape({
   return (
     <g data-kind="path" data-id={path.id} opacity={opacity} style={{ cursor: 'pointer' }}>
       <path d={toD(pts)} fill="none" stroke="transparent" strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" />
-      {selected && <path d={d} fill="none" stroke="#2b7fff" strokeWidth={st.width + 1.6} strokeOpacity={0.35} strokeLinecap="round" />}
+      {selected && <path d={d} fill="none" stroke={SELECT_COLOR} strokeWidth={st.width + 1.6} strokeOpacity={0.35} strokeLinecap="round" />}
       {partial && (
         <g opacity={0.3}>
           <path d={toD(pts)} fill="none" stroke={path.color} strokeWidth={0.4} strokeDasharray="0.5 1" strokeLinecap="round" />
@@ -162,7 +166,7 @@ export function AreaShape({ area, pos, selected, opacity = 1 }: { area: Area; po
           strokeLinejoin="round"
         />
       )}
-      {selected && <path d={d} fill="none" stroke="#2b7fff" strokeWidth={1.1} strokeOpacity={0.6} strokeLinejoin="round" />}
+      {selected && <path d={d} fill="none" stroke={SELECT_COLOR} strokeWidth={1.1} strokeOpacity={0.6} strokeLinejoin="round" />}
       {area.label && (
         <text
           x={c.x}
@@ -202,10 +206,11 @@ export function TokenShape({
   halo?: boolean;
 }) {
   const rotated = useRotated();
+  const k = useContext(TokenScale);
   const upright = rotated ? 'rotate(-90)' : undefined;
   const color = tokenColor(doc, token);
-  const x = at.x + (puckOffset ? 2.4 : 0);
-  const y = at.y + (puckOffset ? 1.9 : 0);
+  const x = at.x + (puckOffset ? 2.4 * k : 0);
+  const y = at.y + (puckOffset ? 1.9 * k : 0);
   let body;
   if (token.kind === 'puck') {
     body = (
@@ -215,19 +220,29 @@ export function TokenShape({
       </>
     );
   } else if (token.kind === 'cone') {
-    body = <polygon transform={upright} points="0,-2.4 2.1,1.8 -2.1,1.8" fill="#ff8a00" stroke="#a85200" strokeWidth={0.3} />;
+    body = <polygon transform={upright} points="0,-2.4 2.1,1.8 -2.1,1.8" fill="#ff7a00" stroke="#b34f00" strokeWidth={0.3} />;
   } else {
-    const fill = token.kind === 'goalie' ? '#111' : color;
-    const textColor = token.kind === 'goalie' || luminance(fill) < 0.55 ? '#fff' : '#111';
+    const textColor = luminance(color) < 0.55 ? '#fff' : '#111';
+    // goalies are a rounded square (pads), skaters a disc; both sit on a soft shadow so they lift off the ice
     body = (
       <>
-        <circle r={2.7} fill={fill} stroke="#fff" strokeWidth={0.35} />
+        {token.kind === 'goalie' ? (
+          <>
+            <rect x={-3.05} y={-2.75} width={6.1} height={6.1} rx={1.7} fill="#0b1320" opacity={0.18} />
+            <rect x={-2.9} y={-2.9} width={5.8} height={5.8} rx={1.6} fill={color} stroke="#fff" strokeWidth={0.4} />
+          </>
+        ) : (
+          <>
+            <circle r={3.05} cy={0.25} fill="#0b1320" opacity={0.18} />
+            <circle r={2.9} fill={color} stroke="#fff" strokeWidth={0.4} />
+          </>
+        )}
         <text
           transform={upright}
           textAnchor="middle"
           dominantBaseline="central"
-          fontSize={token.label.length > 2 ? 1.9 : 2.3}
-          fontWeight={700}
+          fontSize={token.label.length > 2 ? 2 : 2.45}
+          fontWeight={800}
           fill={textColor}
           style={{ pointerEvents: 'none', userSelect: 'none' }}
         >
@@ -237,9 +252,9 @@ export function TokenShape({
     );
   }
   return (
-    <g data-kind="token" data-id={token.id} transform={`translate(${x} ${y})`} style={{ cursor: 'grab' }}>
+    <g data-kind="token" data-id={token.id} transform={`translate(${x} ${y})${k !== 1 ? ` scale(${k})` : ''}`} style={{ cursor: 'grab' }}>
       <circle r={token.kind === 'puck' ? 3 : 5} fill="transparent" />
-      {selected && <circle r={3.8} fill="none" stroke="#2b7fff" strokeWidth={0.6} strokeDasharray="1 0.7" />}
+      {selected && <circle r={4.1} fill={SELECT_COLOR} fillOpacity={0.18} stroke={SELECT_COLOR} strokeWidth={0.55} />}
       {body}
     </g>
   );

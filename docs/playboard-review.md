@@ -105,3 +105,12 @@ In rough order of value to coaches and players:
 - [Hockey Canada: Using new tricks to teach the good old game](https://www.hockeycanada.ca/news/using-new-tricks-to-teach-the-good-old-game)
 - [Systematic review of dynamic vs static visualizations for tactical learning (IJERPH 2021)](https://pmc.ncbi.nlm.nih.gov/articles/PMC7794790)
 - [Visual learning in sport (Vision, MDPI)](https://www.mdpi.com/2411-5150/10/1/2)
+
+### Follow-up: Look, colors and fewer taps
+
+- **One color system** (`shared/palette.ts`). Teams default to gold (offense) and teal (defense), so no player is red or blue like the rink markings. Teal and gold differ in lightness as well as hue, so they still read apart for colour-blind players. Goalies are a rounded square, the puck is the only black thing, cones are orange, zones default to violet, telestrator ink is pink. Ice-cyan is the one accent for actions, selection and "you are here"; red is only for delete and record, green for saved/shared, amber for unsaved.
+- **Team kits**: Details and the empty Selected panel offer one-tap pairs (Gold/Teal, Orange/Charcoal, Green/Purple, Gold/Black). Changing a team recolors its players, lines and player links; hand-picked colors stay. Existing drills still on the old red default were moved to Gold/Teal once at server start (`PRAGMA user_version = 1`).
+- **Categories are colored by phase of play** (skills gold, D-zone teal, neutral violet, attack orange, game/special teams cyan) everywhere they appear: filter chips, cards, the editor title.
+- **Library cards**: fixed-size thumbnails (half-ice no longer stretches the card), tap the picture to watch, View and Edit up front, Duplicate and Delete in the ⋯ menu. Filter by tapping category chips (with counts). On phones the list is one column and *New drill* is a floating button; choosing the ice shows little rink pictures.
+- **Naming and categorizing**: the drill title in the editor shows its category and age; tapping it opens Details (before: ⋯ → Drill details & notes). Category and age group are one-tap chips, minutes a −/+ stepper. A new drill opens straight on Details with the name selected.
+- **Finger-sized players**: on small screens players and the puck scale up (to about 26 px across) without moving their spots on the ice (`tokenScaleFor`).

@@ -9,6 +9,7 @@ import { viewBoxFor } from '../rink/Rink';
 export function useFitRotation(view: RinkView, override: boolean | null = null, ready = true) {
   const ref = useRef<HTMLDivElement>(null);
   const [auto, setAuto] = useState(false);
+  const [fit, setFit] = useState({ upright: 0, turned: 0 });
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -20,6 +21,7 @@ export function useFitRotation(view: RinkView, override: boolean | null = null, 
       const upright = Math.min(width / vw, height / vh);
       const turned = Math.min(width / vh, height / vw);
       setAuto(turned > upright * 1.05);
+      setFit((f) => (f.upright === upright && f.turned === turned ? f : { upright, turned }));
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -27,5 +29,16 @@ export function useFitRotation(view: RinkView, override: boolean | null = null, 
     return () => ro.disconnect();
   }, [view, ready]);
 
-  return { ref, rotated: override ?? auto, auto };
+  const rotated = override ?? auto;
+  const pxPerFt = rotated ? fit.turned : fit.upright;
+  return { ref, rotated, auto, pxPerFt, tokenScale: tokenScaleFor(pxPerFt) };
+}
+
+/**
+ * How much to enlarge players and the puck so they stay big enough to read and grab with a finger
+ * (about 13 px radius) when the rink is drawn small, as on a phone. Never shrinks them.
+ */
+export function tokenScaleFor(pxPerFt: number) {
+  if (!pxPerFt) return 1;
+  return Math.round(Math.min(1.7, Math.max(1, 13 / (2.9 * pxPerFt))) * 100) / 100;
 }
