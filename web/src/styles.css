@@ -216,6 +216,10 @@ label > input, label > select, label > textarea { color: var(--ink); }
 .dock-steps::-webkit-scrollbar { display: none; }
 .pill { flex: none; min-width: 44px; height: 44px; padding: 0 6px; border-radius: 22px; border: 1px solid var(--line); background: var(--bg); font-weight: 700; cursor: pointer; display: grid; place-items: center; }
 .pill.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.pill-group { display: contents; }
+.fork-switch { flex: none; display: inline-flex; align-items: center; gap: 2px; height: 44px; padding: 0 4px 0 8px; border: 1px dashed var(--accent); border-radius: 22px; color: var(--accent); }
+.fork-switch button { height: 34px; max-width: 120px; padding: 0 10px; border: 0; border-radius: 17px; background: transparent; color: var(--ink); font-size: 12px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.fork-switch button.on { background: var(--accent); color: var(--accent-ink); }
 .pill.add { border-style: dashed; color: var(--muted); }
 .dock-transport { grid-area: transport; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .round { width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--line); background: var(--bg); display: grid; place-items: center; cursor: pointer; }
@@ -252,7 +256,8 @@ label > input, label > select, label > textarea { color: var(--ink); }
 .step-btn b { background: var(--accent); color: var(--accent-ink); border-radius: 50%; width: 26px; height: 26px; display: grid; place-items: center; font-size: 13px; }
 .step-btn small { color: var(--muted); }
 .step-actions { display: flex; }
-.step-actions button { background: none; border: 0; border-left: 1px solid var(--line); cursor: pointer; min-width: 44px; font-size: 16px; }
+.step-actions button { background: none; border: 0; border-left: 1px solid var(--line); cursor: pointer; min-width: 34px; padding: 0 4px; font-size: 15px; }
+.read-option .steps .step-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .step-actions button:disabled { opacity: 0.3; }
 
 /* shared viewer */
@@ -522,3 +527,17 @@ label > input, label > select, label > textarea { color: var(--ink); }
   .v-transport { flex-wrap: wrap; justify-content: center; border-radius: 28px; }
   .v-scrub { order: -1; flex: 1 0 100%; }
 }
+
+/* reads (forks) in the steps panel */
+.read-block { display: grid; gap: 8px; margin: 4px 0 10px; padding: 10px; border: 1px dashed var(--accent); border-radius: 12px; }
+.read-option { display: grid; gap: 4px; padding-left: 8px; border-left: 3px solid var(--line); }
+.read-option .row { display: flex; gap: 6px; align-items: center; }
+.read-option .row input { flex: 1; font-weight: 650; }
+
+/* viewer: read card at a fork */
+.read-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-top: 8px; }
+.read-choices .btn { min-height: 52px; font-size: 16px; font-weight: 700; white-space: normal; }
+.read-pick { display: grid; gap: 4px; margin: 6px 0 10px; }
+.read-pick .seg { display: flex; flex-wrap: wrap; gap: 4px; }
+.read-pick .seg button { flex: 1; min-height: 40px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: inherit; font-weight: 650; cursor: pointer; }
+.read-pick .seg button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }

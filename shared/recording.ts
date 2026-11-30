@@ -8,6 +8,8 @@ export type RecEvent =
   /** Drill clock: at `at` the drill was at time `t`, moving at `rate` drill-seconds per second (0 = paused). */
   | { at: number; k: 't'; t: number; rate: number }
   | { at: number; k: 'focus'; id: string | null }
+  /** Which option was showing at each read (see shared/reads.ts). */
+  | { at: number; k: 'route'; route: Record<string, string> }
   | { at: number; k: 'down'; id: number; color: string; width: number; laser: boolean; p: Pt }
   | { at: number; k: 'pt'; id: number; p: Pt[] }
   | { at: number; k: 'up'; id: number }
@@ -46,6 +48,7 @@ export interface ReplayStroke {
 export interface ReplayState {
   t: number;
   focus: string | null;
+  route: Record<string, string>;
   strokes: ReplayStroke[];
 }
 
@@ -71,6 +74,7 @@ export class ClockTrack {
 export function replayState(events: RecEvent[], at: number, total = Infinity): ReplayState {
   let clock: { at: number; t: number; rate: number } | null = null;
   let focus: string | null = null;
+  let route: Record<string, string> = {};
   const strokes = new Map<number, ReplayStroke & { upAt?: number }>();
   for (const e of events) {
     if (e.at > at) break;
@@ -80,6 +84,9 @@ export function replayState(events: RecEvent[], at: number, total = Infinity): R
         break;
       case 'focus':
         focus = e.id;
+        break;
+      case 'route':
+        route = e.route;
         break;
       case 'down':
         strokes.set(e.id, { id: e.id, points: [e.p], color: e.color, width: e.width, laser: e.laser, fading: false });
@@ -113,7 +120,7 @@ export function replayState(events: RecEvent[], at: number, total = Infinity): R
     } else visible.push(s);
   }
   const t = clock ? Math.min(total, clockAt(clock, at)) : 0;
-  return { t, focus, strokes: visible };
+  return { t, focus, route, strokes: visible };
 }
 
 const num = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null);
@@ -144,6 +151,16 @@ export function sanitizeEvents(raw: unknown, duration: number): RecEvent[] | nul
       case 'focus':
         out.push({ at, k: 'focus', id: typeof e.id === 'string' ? e.id.slice(0, 40) : null });
         break;
+      case 'route': {
+        const r: Record<string, string> = {};
+        if (e.route && typeof e.route === 'object') {
+          for (const [key, v] of Object.entries(e.route as Record<string, unknown>).slice(0, 50)) {
+            if (typeof v === 'string' && key.length <= 40 && v.length <= 40) r[key] = v;
+          }
+        }
+        out.push({ at, k: 'route', route: r });
+        break;
+      }
       case 'down': {
         const p = pt(e.p);
         const width = num(e.width, 0.1, 6);

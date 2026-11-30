@@ -42,11 +42,29 @@ export interface Step {
   roles?: Record<string, string>;
 }
 
+/** One answer to a read: its label and the steps that follow when this is what happens. */
+export interface ReadOption {
+  id: string;
+  label: string;
+  stepIds: string[];
+}
+
+/** A fork after a step: "What does the D do?" with two or more options, each with its own steps. */
+export interface Read {
+  id: string;
+  /** The step the read comes after (always the last step of its sequence). */
+  after: string;
+  question: string;
+  options: ReadOption[];
+}
+
 export interface DrillDoc {
   tokens: Token[];
   paths: DrawPath[];
   steps: Step[];
   colors: { off: string; def: string };
+  /** Forks in the play (see shared/reads.ts). */
+  reads?: Read[];
 }
 
 export interface DrillMeta {

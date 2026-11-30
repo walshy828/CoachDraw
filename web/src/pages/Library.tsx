@@ -5,11 +5,13 @@ import { CATEGORIES, type Drill, type RinkView } from '../../../shared/types';
 import { blankDoc, blankMeta } from '../editor/store';
 import { api, type User } from '../lib/api';
 import { DrillView } from '../rink/DrillView';
+import { routeDoc } from '../../../shared/reads';
 
 function Thumb({ drill }: { drill: Drill }) {
-  const frame = useMemo(() => buildTimeline(drill.doc).startFrames[0], [drill.doc]);
+  const doc = useMemo(() => routeDoc(drill.doc), [drill.doc]);
+  const frame = useMemo(() => buildTimeline(doc).startFrames[0], [doc]);
   if (!frame) return null;
-  return <DrillView doc={drill.doc} view={drill.rinkView} frame={frame} className="thumb" />;
+  return <DrillView doc={doc} view={drill.rinkView} frame={frame} className="thumb" />;
 }
 
 export default function LibraryPage({ user, onLogout }: { user: User; onLogout: () => void }) {

@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
 import { buildTimeline, wouldCycle } from '../../../shared/playback';
 import { playerJobs } from '../../../shared/roles';
+import { routeSteps, routeTo, trunk } from '../../../shared/reads';
 import { CATEGORIES, type DrawPath, type DrillDoc, type PathKind, type Team } from '../../../shared/types';
-import { isSkaterOrGoalie, isUniquePosition, useEditor } from './store';
+import { isSkaterOrGoalie, isUniquePosition, useEditor, useViewDoc } from './store';
 
 export const pathLabel = (doc: DrillDoc, p: DrawPath) => {
   const t = doc.tokens.find((x) => x.id === p.tokenId);
@@ -14,7 +15,8 @@ const POSITION_OPTIONS = ['C', 'LW', 'RW', 'LD', 'RD', 'G', 'X'];
 
 /** The player's job in the step being edited, as players see it when they follow them in the viewer. */
 function JobSection({ tokenId }: { tokenId: string }) {
-  const { doc, activeStepId, setRole } = useEditor();
+  const { activeStepId, setRole } = useEditor();
+  const doc = useViewDoc();
   const tl = useMemo(() => buildTimeline(doc), [doc]);
   const idx = Math.max(0, doc.steps.findIndex((s) => s.id === activeStepId));
   const job = playerJobs(doc, tl, tokenId)[idx];
@@ -132,32 +134,36 @@ function Swatches({ value, onPick }: { value?: string; onPick: (c: string) => vo
   );
 }
 
-export function StepsPanel({ onSelect }: { onSelect: (stepId: string) => void }) {
-  const { doc, activeStepId, addStep, removeStep, moveStep, updateStep } = useEditor();
-  const active = doc.steps.find((s) => s.id === activeStepId);
+/** One sequence of steps (the trunk or an option), then the read that follows it, if any. */
+function StepList({ ids, onSelect, depth }: { ids: string[]; onSelect: (stepId: string) => void; depth: number }) {
+  const { doc, route, activeStepId, removeStep, moveStep, addRead, updateRead, updateOption, removeOption } = useEditor();
+  const steps = ids.map((id) => doc.steps.find((s) => s.id === id)).filter((s): s is NonNullable<typeof s> => !!s);
+  const last = steps[steps.length - 1];
+  const read = last && doc.reads?.find((r) => r.after === last.id);
+  // number steps by where they fall when this option is played
+  const numberOf = (id: string) => routeSteps(doc, routeTo(doc, id, route)).findIndex((s) => s.id === id) + 1;
   return (
-    <div className="panel-body">
-      <p className="hint">
-        Each step is a chapter. Everything drawn in a step happens at the same time; steps play in order.
-      </p>
+    <>
       <ol className="steps">
-        {doc.steps.map((s, i) => {
+        {steps.map((s, i) => {
           const n = doc.paths.filter((p) => p.stepId === s.id).length;
+          const num = numberOf(s.id);
           return (
             <li key={s.id} className={s.id === activeStepId ? 'on' : ''}>
               <button className="step-btn" onClick={() => onSelect(s.id)}>
-                <b>{i + 1}</b>
-                <span>{s.title || `Step ${i + 1}`}</span>
+                <b>{num}</b>
+                <span>{s.title || `Step ${num}`}</span>
                 <small>{n} line{n === 1 ? '' : 's'}</small>
               </button>
               <div className="step-actions">
                 <button title="Move up" disabled={i === 0} onClick={() => moveStep(s.id, -1)}>↑</button>
-                <button title="Move down" disabled={i === doc.steps.length - 1} onClick={() => moveStep(s.id, 1)}>↓</button>
+                <button title="Move down" disabled={i === steps.length - 1} onClick={() => moveStep(s.id, 1)}>↓</button>
+                <button title="Add a read after this step (fork into options)" onClick={() => addRead(s.id)}>⑂</button>
                 <button
                   title="Delete step and its lines"
                   disabled={doc.steps.length === 1}
                   onClick={() => {
-                    if (n === 0 || confirm(`Delete step ${i + 1} and its ${n} line(s)?`)) removeStep(s.id);
+                    if (n === 0 || confirm(`Delete step ${num} and its ${n} line(s)?`)) removeStep(s.id);
                   }}
                 >
                   ✕
@@ -167,7 +173,47 @@ export function StepsPanel({ onSelect }: { onSelect: (stepId: string) => void })
           );
         })}
       </ol>
-      <button className="btn" onClick={addStep}>+ Add step</button>
+      {read && (
+        <div className="read-block" style={{ marginLeft: depth ? 8 : 0 }}>
+          <label>
+            <span className="lbl">⑂ Read after step {numberOf(read.after)}</span>
+            <input value={read.question} placeholder="What's the read? e.g. What does the D do?" onChange={(e) => updateRead(read.id, { question: e.target.value })} />
+          </label>
+          {read.options.map((o) => (
+            <div key={o.id} className="read-option">
+              <div className="row">
+                <input value={o.label} aria-label="Option name" placeholder="e.g. D pinches" onChange={(e) => updateOption(read.id, o.id, e.target.value)} />
+                <button
+                  className="icon-btn"
+                  title="Delete this option and its steps"
+                  onClick={() => {
+                    if (confirm(`Delete option "${o.label || 'Option'}" and its ${o.stepIds.length} step(s)?`)) removeOption(read.id, o.id);
+                  }}
+                >
+                  ✕
+                </button>
+              </div>
+              <StepList ids={o.stepIds} onSelect={onSelect} depth={depth + 1} />
+            </div>
+          ))}
+          <button className="btn" onClick={() => addRead(read.after)}>+ Add option</button>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function StepsPanel({ onSelect }: { onSelect: (stepId: string) => void }) {
+  const { doc, activeStepId, addStep, updateStep } = useEditor();
+  const active = doc.steps.find((s) => s.id === activeStepId);
+  return (
+    <div className="panel-body">
+      <p className="hint">
+        Each step is a chapter. Everything drawn in a step happens at the same time; steps play in order. Use ⑂ to add a
+        read: the play forks into options (e.g. the D pinches or stays), each with its own steps.
+      </p>
+      <StepList ids={trunk(doc).map((s) => s.id)} onSelect={onSelect} depth={0} />
+      <button className="btn" onClick={addStep}>+ Add step{doc.reads?.length ? ' to this option' : ''}</button>
       {active && (
         <div className="field-group">
           <label>

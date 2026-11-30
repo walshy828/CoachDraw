@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { db } from './db';
-import type { Drill, DrillDoc, DrillMeta, RinkView } from '../shared/types';
+import type { Drill, DrillDoc, DrillMeta, Read, RinkView } from '../shared/types';
 import { DEFAULT_COLORS } from '../shared/types';
 
 interface Row {
@@ -56,6 +56,32 @@ export function sanitizeMeta(b: Record<string, unknown>): DrillMeta {
   };
 }
 
+const id = (v: unknown) => (typeof v === 'string' && v.length > 0 && v.length <= 40 ? v : null);
+
+/** Reads (forks) are optional; anything malformed is dropped rather than failing the save. */
+function sanitizeReads(v: unknown): Read[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out: Read[] = [];
+  for (const r of v.slice(0, 50)) {
+    if (!r || typeof r !== 'object') continue;
+    const o = r as Record<string, unknown>;
+    const rid = id(o.id);
+    const after = id(o.after);
+    if (!rid || !after || !Array.isArray(o.options)) continue;
+    const options = o.options
+      .slice(0, 6)
+      .map((x) => {
+        const op = (x ?? {}) as Record<string, unknown>;
+        const oid = id(op.id);
+        const stepIds = Array.isArray(op.stepIds) ? op.stepIds.map(id).filter((s): s is string => !!s).slice(0, 100) : [];
+        return oid && stepIds.length ? { id: oid, label: str(op.label, 80), stepIds } : null;
+      })
+      .filter((x): x is Read['options'][number] => !!x);
+    if (options.length) out.push({ id: rid, after, question: str(o.question, 200), options });
+  }
+  return out.length ? out : undefined;
+}
+
 export function sanitizeDoc(d: unknown): DrillDoc | null {
   if (!d || typeof d !== 'object') return null;
   const o = d as Partial<DrillDoc>;
@@ -66,6 +92,7 @@ export function sanitizeDoc(d: unknown): DrillDoc | null {
     paths: o.paths,
     steps: o.steps,
     colors: { ...DEFAULT_COLORS, ...(o.colors ?? {}) },
+    reads: sanitizeReads(o.reads),
   };
 }
 

@@ -1,4 +1,4 @@
-import type { DrillDoc } from '../../../shared/types';
+import type { DrillDoc, Read } from '../../../shared/types';
 import type { Playback } from '../lib/usePlayback';
 import { Icon } from '../ui/Icon';
 import type { SheetTab } from './Sheet';
@@ -14,10 +14,14 @@ interface Props {
   onSheet?: (t: SheetTab) => void;
   onSelectStep?: (stepId: string) => void;
   onAddStep?: () => void;
+  /** Reads met along the route being shown: options appear as a switch right after the step they follow. */
+  reads?: { read: Read; afterIndex: number; chosen: string }[];
+  onPickOption?: (firstStepId: string) => void;
+  onAddRead?: () => void;
 }
 
 /** Everything about time in one thumb-reach strip: which step, play/pause, speed. */
-export function Dock({ pb, doc, activeIndex, sheet = null, onSheet, onSelectStep, onAddStep }: Props) {
+export function Dock({ pb, doc, activeIndex, sheet = null, onSheet, onSelectStep, onAddStep, reads = [], onPickOption, onAddRead }: Props) {
   const { timeline: tl } = pb;
   const step = doc.steps[activeIndex];
   const nextSpeed = () => pb.setSpeed(SPEEDS[(SPEEDS.indexOf(pb.speed) + 1) % SPEEDS.length]);
@@ -36,21 +40,40 @@ export function Dock({ pb, doc, activeIndex, sheet = null, onSheet, onSelectStep
       </div>
 
       <div className="dock-steps" role="tablist" aria-label="Steps">
-        {doc.steps.map((s, i) => (
-          <button
-            key={s.id}
-            role="tab"
-            aria-selected={i === activeIndex}
-            className={`pill ${i === activeIndex ? 'on' : ''}`}
-            title={s.title}
-            onClick={() => (onSelectStep ? onSelectStep(s.id) : pb.goStep(i))}
-          >
-            {i + 1}
-          </button>
-        ))}
+        {doc.steps.map((s, i) => {
+          const fork = reads.find((r) => r.afterIndex === i);
+          return (
+            <span key={s.id} className="pill-group">
+              <button
+                role="tab"
+                aria-selected={i === activeIndex}
+                className={`pill ${i === activeIndex ? 'on' : ''}`}
+                title={s.title}
+                onClick={() => (onSelectStep ? onSelectStep(s.id) : pb.goStep(i))}
+              >
+                {i + 1}
+              </button>
+              {fork && (
+                <span className="fork-switch" role="group" aria-label={fork.read.question || 'Read'} title={fork.read.question}>
+                  <Icon name="fork" size={16} />
+                  {fork.read.options.map((o) => (
+                    <button key={o.id} className={o.id === fork.chosen ? 'on' : ''} onClick={() => onPickOption?.(o.stepIds[0])} aria-pressed={o.id === fork.chosen}>
+                      {o.label || 'Option'}
+                    </button>
+                  ))}
+                </span>
+              )}
+            </span>
+          );
+        })}
         {onAddStep && (
           <button className="pill add" onClick={onAddStep} aria-label="Add step">
             <Icon name="plus" size={20} />
+          </button>
+        )}
+        {onAddRead && (
+          <button className="pill add" onClick={onAddRead} aria-label="Add a read after this step" title="Add a read: fork the play after this step into options">
+            <Icon name="fork" size={20} />
           </button>
         )}
       </div>

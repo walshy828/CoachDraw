@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { baseSeconds, clampSpeed } from '../../../shared/playback';
 import type { Playback } from '../lib/usePlayback';
 import { pathLabel } from './Panels';
-import { useEditor } from './store';
+import { useEditor, useViewDoc } from './store';
 
 const SNAP = 0.25;
 const snap = (v: number) => Math.round(v / SNAP) * SNAP;
@@ -12,7 +12,8 @@ const snap = (v: number) => Math.round(v / SNAP) * SNAP;
  * Drag a bar to delay it, drag its right edge to change its speed, click the ruler to scrub.
  */
 export function StepTimeline({ pb, stepIndex }: { pb: Playback; stepIndex: number }) {
-  const { doc, selection, select, setTool, patch, beginGesture } = useEditor();
+  const { selection, select, setTool, patch, beginGesture } = useEditor();
+  const doc = useViewDoc();
   const trackRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: string; mode: 'move' | 'speed'; x0: number; start0: number; dur0: number; moved: boolean } | null>(null);
   const step = doc.steps[stepIndex];

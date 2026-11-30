@@ -12,6 +12,7 @@ import { QuizCard, QuizLayer, useQuiz } from './quiz';
 import { fmtTime, RecordBar, ReplayBar, SaveTake, useRecorder, useReplay, type Take } from './talk';
 import type { TalkSource } from '../lib/api';
 import { MAX_RECORDING_SECONDS, type Recording } from '../../../shared/recording';
+import { readsOnRoute, routeDoc, type Route } from '../../../shared/reads';
 
 const SPEEDS = [0.5, 1, 2];
 const HIDE_AFTER_MS = 3500;
@@ -33,8 +34,11 @@ interface Props {
  * tucks away while the drill plays. The pen opens a telestrator tray for temporary drawing.
  */
 export function DrillViewer({ drill, onExit, onEdit, talk }: Props) {
-  const { doc } = drill;
-  const pb = usePlayback(doc, 0);
+  // with reads the drill plays along one route: the chosen option at each fork
+  const [route, setRoute] = useState<Route>({});
+  const doc = useMemo(() => routeDoc(drill.doc, route), [drill.doc, route]);
+  const forks = useMemo(() => readsOnRoute(drill.doc, route), [drill.doc, route]);
+  const pb = usePlayback(doc, 0, forks.map((f) => f.afterIndex));
   const [turn, setTurn] = useState<boolean | null>(null);
   const fit = useFitRotation(drill.rinkView, turn);
   const [chrome, setChrome] = useState(true);
@@ -53,9 +57,9 @@ export function DrillViewer({ drill, onExit, onEdit, talk }: Props) {
   const quizExit = useRef(quiz.exit);
   quizExit.current = quiz.exit;
   const canQuiz = doc.steps.length > 0 && doc.tokens.some((t) => t.kind === 'player' || t.kind === 'goalie');
-  const recorder = useRecorder(pb, focus);
+  const recorder = useRecorder(pb, focus, route);
   const ink = useInk(fit.rotated, recorder.onInk);
-  const replay = useReplay(pb, talk, setFocus);
+  const replay = useReplay(pb, talk, setFocus, setRoute);
   const replayOn = !!replay.rec;
   const [takes, setTakes] = useState<Recording[]>([]);
   const [take, setTake] = useState<Take | null>(null);
@@ -81,6 +85,16 @@ export function DrillViewer({ drill, onExit, onEdit, talk }: Props) {
     if (recorder.recording && recorder.elapsed >= MAX_RECORDING_SECONDS) void stopRecording();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recorder.recording, recorder.elapsed]);
+
+  // paused right where a read happens: ask what the player sees before the play goes on
+  const atFork =
+    pb.active && !pb.playing && !quizOn && !replayOn && !drawing
+      ? forks.find((f) => Math.abs(pb.t - (pb.timeline.starts[f.afterIndex + 1] ?? -1)) < 0.02)
+      : undefined;
+  const chooseOption = (readId: string, optionId: string, play: boolean) => {
+    setRoute((r) => ({ ...r, [readId]: optionId }));
+    if (play) pb.toggle();
+  };
 
   const watch = (r: Recording) => {
     setNotes(false);
@@ -257,7 +271,7 @@ export function DrillViewer({ drill, onExit, onEdit, talk }: Props) {
           progress={pb.progress}
           focusId={quizOn ? null : focus}
           selected={quiz.q?.tokenId ? { kind: 'token', id: quiz.q.tokenId } : null}
-          hideActive={quiz.q?.phase === 'guess' || quiz.q?.phase === 'pick'}
+          hideActive={quiz.q?.phase === 'guess' || quiz.q?.phase === 'pick' || !!atFork}
           badges
           rotated={fit.rotated}
           className={`rink-svg ${drawing ? 'inking' : ''} ${quiz.q?.phase === 'guess' ? 'quizzing' : ''}`}
@@ -321,7 +335,7 @@ export function DrillViewer({ drill, onExit, onEdit, talk }: Props) {
       </header>
 
       {/* "what do I do?": the followed player's job, which stays up while the drill plays */}
-      {focused && job && !drawing && !quizOn && (
+      {focused && job && !drawing && !quizOn && !atFork && (
         <section className={`v-role glass ${bars ? '' : 'up'}`} aria-label={`${focusName}'s job`} aria-live="polite">
           <header>
             <i style={{ background: tokenColor(doc, focused) }} />
@@ -385,7 +399,37 @@ export function DrillViewer({ drill, onExit, onEdit, talk }: Props) {
       )}
 
       {/* bottom: coaching point + transport */}
-      <footer className="v-bottom" hidden={quizOn || replayOn}>
+      {atFork && (
+        <div className="v-quiz-wrap">
+          <section className="v-quiz v-read glass" aria-label="Read" aria-live="polite">
+            <header>
+              <Icon name="fork" size={18} />
+              <b>Read · after step {atFork.afterIndex + 1}</b>
+            </header>
+            <p className="quiz-q">{atFork.read.question || "What's the read?"}</p>
+            <div className="read-choices">
+              {atFork.read.options.map((o, i) => (
+                <button key={o.id} className="btn" onClick={() => chooseOption(atFork.read.id, o.id, true)}>
+                  {o.label || `Option ${i + 1}`}
+                </button>
+              ))}
+            </div>
+            <div className="quiz-actions">
+              <button
+                className="btn"
+                onClick={() => {
+                  pb.goStep(atFork.afterIndex);
+                  pb.toggle();
+                }}
+              >
+                Watch again
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      <footer className="v-bottom" hidden={quizOn || replayOn || !!atFork}>
         {takes[0] && !recorder.recording && !drawing && (
           <button className="v-watch glass" onClick={() => watch(takes[0])} disabled={replay.loading}>
             <Icon name="mic" size={18} />
@@ -538,6 +582,27 @@ export function DrillViewer({ drill, onExit, onEdit, talk }: Props) {
             {canRecord && takes.length === 0 && (
               <p className="muted">Tip: press the red record button to talk players through this drill while you play and draw on it. They can watch it later from here or a shared link.</p>
             )}
+            {forks.map((f) => (
+              <div key={f.read.id} className="read-pick">
+                <span className="lbl">
+                  ⑂ After step {f.afterIndex + 1}: {f.read.question || "What's the read?"}
+                </span>
+                <div className="seg">
+                  {f.read.options.map((o, i) => (
+                    <button
+                      key={o.id}
+                      className={o.id === f.chosen ? 'on' : ''}
+                      onClick={() => {
+                        chooseOption(f.read.id, o.id, false);
+                        pb.stop();
+                      }}
+                    >
+                      {o.label || `Option ${i + 1}`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
             <ol className="steps">
               {doc.steps.map((s, i) => (
                 <li key={s.id} className={i === pb.stepIndex ? 'on' : ''}>
@@ -571,7 +636,7 @@ export function DrillViewer({ drill, onExit, onEdit, talk }: Props) {
         </aside>
       )}
 
-      <DrillSheet ref={sheet} meta={drill} doc={doc} className="print-only" />
+      <DrillSheet ref={sheet} meta={drill} doc={drill.doc} className="print-only" />
     </div>
   );
 }

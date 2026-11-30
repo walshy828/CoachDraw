@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import type { Drill, DrillDoc, DrillMeta, DrawPath, PathKind, Team, Token, TokenKind } from '../../../shared/types';
 import { placeFormation, type Formation } from '../../../shared/formations';
+import { addRead, normalizeReads, optionOf, removeOption, routeDoc, routeTo, sequenceOf, trunk, type Route } from '../../../shared/reads';
+import { useMemo } from 'react';
 import { DEFAULT_COLORS, UNIQUE_POSITIONS } from '../../../shared/types';
 import type { Selection } from '../rink/DrillView';
 
@@ -58,6 +60,8 @@ interface EditorState {
   cleanup: boolean;
   selection: Selection;
   activeStepId: string;
+  /** Which option is shown at each read while editing (follows the step being edited). */
+  route: Route;
   past: DrillDoc[];
   future: DrillDoc[];
   dirty: boolean;
@@ -97,6 +101,11 @@ interface EditorState {
   updateStep: (id: string, patch: { title?: string; caption?: string }) => void;
   /** Coach's own words for a player's job in a step; empty text goes back to the generated job. */
   setRole: (stepId: string, tokenId: string, text: string) => void;
+  /** Fork the play after a step ("what's the read?"). */
+  addRead: (afterStepId: string) => void;
+  updateRead: (readId: string, patch: { question?: string }) => void;
+  updateOption: (readId: string, optionId: string, label: string) => void;
+  removeOption: (readId: string, optionId: string) => void;
 }
 
 export const useEditor = create<EditorState>((set, get) => ({
@@ -109,6 +118,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   cleanup: true,
   selection: null,
   activeStepId: '',
+  route: {},
   past: [],
   future: [],
   dirty: false,
@@ -139,6 +149,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       selection: null,
       tool: { type: 'select' },
       activeStepId: doc.steps[0].id,
+      route: {},
       dirty: false,
       notice: null,
     });
@@ -149,7 +160,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   setCleanup: (cleanup) => set({ cleanup }),
   setMeta: (patch) => set((s) => ({ meta: { ...s.meta, ...patch }, dirty: true })),
   select: (selection) => set({ selection }),
-  setActiveStep: (activeStepId) => set({ activeStepId, selection: null }),
+  setActiveStep: (activeStepId) => set((s) => ({ activeStepId, selection: null, route: routeTo(s.doc, activeStepId, s.route) })),
   notify: (notice) => set({ notice }),
   setShareToken: (shareToken) => set({ shareToken }),
   markSaved: () => set({ dirty: false }),
@@ -291,34 +302,100 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   addStep: () => {
     const id = uid('s');
-    get().edit((d) => ({ ...d, steps: [...d.steps, { id, title: `Step ${d.steps.length + 1}`, caption: '' }] }));
-    set({ activeStepId: id, selection: null });
+    const { activeStepId } = get();
+    get().edit((d) => {
+      const step = { id, title: `Step ${sequenceOf(d, activeStepId).length + 1}`, caption: '' };
+      const owner = optionOf(d, activeStepId);
+      // a new step goes at the end of the sequence being edited (before any read that follows it)
+      const reads = owner
+        ? d.reads!.map((r) => (r.id === owner.read.id ? { ...r, options: r.options.map((o) => (o.id === owner.option.id ? { ...o, stepIds: [...o.stepIds, id] } : o)) } : r))
+        : d.reads;
+      return normalizeReads({ ...d, steps: [...d.steps, step], reads });
+    });
+    get().setActiveStep(id);
   },
   removeStep: (id) => {
     const { doc } = get();
     if (doc.steps.length <= 1) return;
-    const idx = doc.steps.findIndex((s) => s.id === id);
-    get().edit((d) => ({
-      ...d,
-      steps: d.steps.filter((s) => s.id !== id),
-      paths: d.paths.filter((p) => p.stepId !== id),
-    }));
-    if (get().activeStepId === id) {
-      const remaining = get().doc.steps;
-      set({ activeStepId: remaining[Math.max(0, idx - 1)].id, selection: null });
+    const seq = sequenceOf(doc, id);
+    const pos = seq.indexOf(id);
+    const forkHere = doc.reads?.find((r) => r.after === id);
+    if (forkHere && pos === 0 && !optionOf(doc, id)) {
+      set({ notice: 'The options of the read come after this step. Delete the options first, or add a step before it.' });
+      return;
+    }
+    get().edit((d) =>
+      normalizeReads({
+        ...d,
+        steps: d.steps.filter((s) => s.id !== id),
+        paths: d.paths.filter((p) => p.stepId !== id),
+        // a read on this step moves to the step before it
+        reads: d.reads?.map((r) => (r.after === id && pos > 0 ? { ...r, after: seq[pos - 1] } : r)),
+      }),
+    );
+    if (get().activeStepId === id || !get().doc.steps.some((s) => s.id === get().activeStepId)) {
+      const left = get().doc.steps;
+      const next = (pos > 0 && left.find((s) => s.id === seq[pos - 1])) || trunk(get().doc)[0] || left[0];
+      get().setActiveStep(next.id);
     }
   },
   moveStep: (id, dir) =>
     get().edit((d) => {
+      // steps move within their own sequence: the trunk, or the option they belong to
+      const owner = optionOf(d, id);
+      if (owner) {
+        const ids = owner.option.stepIds.slice();
+        const i = ids.indexOf(id);
+        const j = i + dir;
+        if (j < 0 || j >= ids.length) return d;
+        [ids[i], ids[j]] = [ids[j], ids[i]];
+        return normalizeReads({
+          ...d,
+          reads: d.reads!.map((r) => (r.id === owner.read.id ? { ...r, options: r.options.map((o) => (o.id === owner.option.id ? { ...o, stepIds: ids } : o)) } : r)),
+        });
+      }
+      const t = trunk(d).map((s) => s.id);
+      const k = t.indexOf(id);
+      const other = t[k + dir];
+      if (!other) return d;
       const i = d.steps.findIndex((s) => s.id === id);
-      const j = i + dir;
-      if (i < 0 || j < 0 || j >= d.steps.length) return d;
+      const j = d.steps.findIndex((s) => s.id === other);
       const steps = d.steps.slice();
       [steps[i], steps[j]] = [steps[j], steps[i]];
-      return { ...d, steps };
+      return normalizeReads({ ...d, steps });
     }),
   updateStep: (id, p) =>
     get().patch((d) => ({ ...d, steps: d.steps.map((s) => (s.id === id ? { ...s, ...p } : s)) })),
+  addRead: (afterStepId) => {
+    let next = '';
+    get().edit((d) => {
+      const r = addRead(d, afterStepId, uid);
+      next = r.stepId;
+      return r.doc;
+    });
+    get().setActiveStep(next);
+    set({ notice: 'Read added. Name the read and its options in Steps, then draw what happens in each option.' });
+  },
+  updateRead: (readId, p) =>
+    get().patch((d) => ({ ...d, reads: d.reads?.map((r) => (r.id === readId ? { ...r, ...p } : r)) })),
+  updateOption: (readId, optionId, label) =>
+    get().patch((d) => {
+      const opt = d.reads?.find((r) => r.id === readId)?.options.find((o) => o.id === optionId);
+      const first = opt?.stepIds[0];
+      // the option's first step is named after it until the coach gives the step its own title
+      const follows = (title: string) => !title || title === opt?.label || /^Option [A-Z]$/.test(title);
+      return {
+        ...d,
+        steps: d.steps.map((st) => (st.id === first && follows(st.title) ? { ...st, title: label } : st)),
+        reads: d.reads?.map((r) => (r.id === readId ? { ...r, options: r.options.map((o) => (o.id === optionId ? { ...o, label } : o)) } : r)),
+      };
+    }),
+  removeOption: (readId, optionId) => {
+    get().edit((d) => removeOption(d, readId, optionId));
+    const { doc, activeStepId } = get();
+    if (!doc.steps.some((s) => s.id === activeStepId)) get().setActiveStep(doc.reads?.find((r) => r.id === readId)?.after ?? trunk(doc)[0].id);
+    else set({ route: routeTo(doc, activeStepId, get().route) });
+  },
   setRole: (stepId, tokenId, text) =>
     get().patch((d) => ({
       ...d,
@@ -333,3 +410,10 @@ export const useEditor = create<EditorState>((set, get) => ({
 }));
 
 export type { DrawPath };
+
+/** The drill along the route being edited: what the canvas, dock and playback show. */
+export function useViewDoc(): DrillDoc {
+  const doc = useEditor((s) => s.doc);
+  const route = useEditor((s) => s.route);
+  return useMemo(() => routeDoc(doc, route), [doc, route]);
+}

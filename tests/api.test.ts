@@ -128,4 +128,18 @@ describe('api', () => {
     expect((await a.delete(`/api/drills/${d.id}/recordings/${made.body.id}`)).status).toBe(200);
     expect((await a.get(`/api/drills/${d.id}/recordings`)).body).toEqual([]);
   });
+
+  it('keeps reads (forks) in a saved drill and drops malformed ones', async () => {
+    const a = await signUp('reads@example.com');
+    const forked = {
+      ...doc,
+      steps: [...doc.steps, { id: 's2', title: 'A', caption: '' }, { id: 's3', title: 'B', caption: '' }],
+      reads: [
+        { id: 'r1', after: 's1', question: 'D pinches?', options: [{ id: 'o1', label: 'Pinches', stepIds: ['s2'] }, { id: 'o2', label: 'Stays', stepIds: ['s3'] }] },
+        { id: 'bad', options: 'nope' },
+      ],
+    };
+    const d = (await a.post('/api/drills').send({ name: 'Forked', doc: forked })).body;
+    expect(d.doc.reads).toEqual([forked.reads[0]]);
+  });
 });

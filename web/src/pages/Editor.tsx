@@ -8,7 +8,8 @@ import { Sheet, type SheetTab } from '../editor/Sheet';
 import { StepTimeline } from '../editor/StepTimeline';
 import { Toolbar, toolHint } from '../editor/Toolbar';
 import { TopBar } from '../editor/TopBar';
-import { useEditor } from '../editor/store';
+import { useEditor, useViewDoc } from '../editor/store';
+import { readsOnRoute } from '../../../shared/reads';
 import { api } from '../lib/api';
 import { useFitRotation } from '../lib/useFitRotation';
 import { usePlayback } from '../lib/usePlayback';
@@ -43,8 +44,9 @@ export default function EditorPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  const editingIndex = Math.max(0, doc.steps.findIndex((x) => x.id === activeStepId));
-  const pb = usePlayback(doc, editingIndex);
+  const viewDoc = useViewDoc();
+  const editingIndex = Math.max(0, viewDoc.steps.findIndex((x) => x.id === activeStepId));
+  const pb = usePlayback(viewDoc, editingIndex);
   const activeIndex = pb.active ? pb.stepIndex : editingIndex;
 
   const save = useCallback(async () => {
@@ -165,6 +167,7 @@ export default function EditorPage() {
             rotated={fit.rotated}
             onInspect={openInspector}
             progress={pb.progress}
+            viewDoc={viewDoc}
           />
         </div>
         <div className="msgs">
@@ -180,8 +183,14 @@ export default function EditorPage() {
 
       <Dock
         pb={pb}
-        doc={doc}
+        doc={viewDoc}
         activeIndex={activeIndex}
+        reads={readsOnRoute(doc, s.route)}
+        onPickOption={(stepId) => selectStep(stepId)}
+        onAddRead={() => {
+          pb.stop();
+          s.addRead(viewDoc.steps[activeIndex]?.id ?? activeStepId);
+        }}
         sheet={sheet}
         onSheet={toggleSheet}
         onSelectStep={selectStep}

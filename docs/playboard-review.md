@@ -58,13 +58,21 @@ Tests: `tests/reveal.test.ts` covers line slicing and per-line progress. All 42 
 - Code: `shared/recording.ts` (event model, replay, sanitising), `server/recordings.ts` and routes, `web/src/view/talk.tsx` (recorder, replayer, bars). Tests in `tests/recording.test.ts` and `tests/api.test.ts`.
 - Not yet tested with a real microphone in this environment; the board-only path and replay were verified in the browser.
 
+### Follow-up: Reads (plays with options)
+
+- A play can fork after any step into two or more options ("What does the far D do?" → "D stays home" / "D pinches"), each with its own steps; options can fork again.
+- Editor: ⑂ in the step bar adds a read after the current step (steps already after it become option A, a new step starts option B). The bar shows a switch for the options next to the step they follow; the canvas, timing and playback show only the chosen option. *Steps* shows the play as a tree with the read question and option names, move/delete per option, and *+ Add option*.
+- Viewer: playback pauses at each read and asks the players which option they see, without hinting at either; picking one plays it. *Watch again* replays the step before. Talk-throughs record which option was showing.
+- Data: `reads` on the drill (each read hangs off the last step of its sequence; a route picks one option per read). `shared/reads.ts` holds routing, adding, removing and clean-up rules, tested in `tests/reads.test.ts`; the server keeps reads and drops malformed ones.
+- Fixed on the way: the first animation frame could step the drill clock backwards slightly, which re-triggered the pause when resuming at a read.
+
 ## Recommended next steps (not built yet)
 
 In rough order of value to coaches and players:
 
 1. ~~**"What do I do?" player cards.**~~ **Built** (see below).
 2. ~~**Quiz / predict mode.**~~ **Built** (see below).
-3. **Opponent reactions and "reads".** Branching steps ("if D pinches, chip it; if not, carry it in"), shown as two buttons at a step. Power-play and breakout options are really decision trees.
+3. ~~**Opponent reactions and "reads".**~~ **Built** (see below).
 4. ~~**Record the telestrator.**~~ **Built** (see below).
 5. **Positional zones and support triangles.** Optional shaded areas (lanes, coverage zones, triangle between three players) per step, for system play like a 1-2-2 trap or PK box.
 6. **Practice plan and team sharing.** Group drills into a practice with times and a team link, so players see tonight's drills before they hit the ice.

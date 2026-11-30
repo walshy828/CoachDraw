@@ -35,7 +35,7 @@ export interface Take {
  * Records a talk-through: the coach's voice (when a microphone is allowed) plus every board action, timed from
  * the moment Record was pressed. The board keeps working normally while it records.
  */
-export function useRecorder(pb: Playback, focus: string | null) {
+export function useRecorder(pb: Playback, focus: string | null, route: Record<string, string>) {
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [micOk, setMicOk] = useState(true);
@@ -103,6 +103,10 @@ export function useRecorder(pb: Playback, focus: string | null) {
   }, [focus, recording, push]);
 
   useEffect(() => {
+    if (recording) push({ k: 'route', route });
+  }, [route, recording, push]);
+
+  useEffect(() => {
     if (!recording) return;
     const id = setInterval(() => {
       const e = now();
@@ -119,7 +123,12 @@ export function useRecorder(pb: Playback, focus: string | null) {
 }
 
 /** Plays a talk-through back: the audio (or a plain clock when there is none) drives the board. */
-export function useReplay(pb: Playback, source: TalkSource | undefined, setFocus: (id: string | null) => void) {
+export function useReplay(
+  pb: Playback,
+  source: TalkSource | undefined,
+  setFocus: (id: string | null) => void,
+  setRoute: (r: Record<string, string>) => void,
+) {
   const [rec, setRec] = useState<Recording | null>(null);
   const [at, setAt] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -129,6 +138,7 @@ export function useReplay(pb: Playback, source: TalkSource | undefined, setFocus
   const url = useRef<string | null>(null);
   const clock = useRef({ base: 0, startedAt: 0 });
   const lastFocus = useRef<string | null | undefined>(undefined);
+  const lastRoute = useRef('');
   const pbRef = useRef(pb);
   pbRef.current = pb;
 
@@ -140,6 +150,12 @@ export function useReplay(pb: Playback, source: TalkSource | undefined, setFocus
   const show = useCallback(
     (r: Recording, a: number) => {
       const st = replayState(r.events, a, pbRef.current.timeline.total);
+      // switch option first; the drill clock is re-applied once the new route's timeline is in place
+      const routeKey = JSON.stringify(st.route);
+      if (routeKey !== lastRoute.current) {
+        lastRoute.current = routeKey;
+        setRoute(st.route);
+      }
       if (Math.abs(st.t - pbRef.current.t) > 1e-3 || !pbRef.current.active) pbRef.current.seek(st.t);
       if (st.focus !== lastFocus.current) {
         lastFocus.current = st.focus;
@@ -148,8 +164,16 @@ export function useReplay(pb: Playback, source: TalkSource | undefined, setFocus
       setStrokes(st.strokes);
       setAt(a);
     },
-    [setFocus],
+    [setFocus, setRoute],
   );
+
+  // a route change gives the drill a new timeline: put the board back where the recording says
+  const atRef = useRef(0);
+  atRef.current = at;
+  useEffect(() => {
+    if (rec) show(rec, atRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pb.timeline]);
 
   useEffect(() => {
     if (!rec || !playing) return;
@@ -204,6 +228,7 @@ export function useReplay(pb: Playback, source: TalkSource | undefined, setFocus
     setPlaying(false);
     setStrokes([]);
     lastFocus.current = undefined;
+    lastRoute.current = '';
     setFocus(null);
     pbRef.current.pause();
   };

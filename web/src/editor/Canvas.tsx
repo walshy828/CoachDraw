@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { cleanStroke, dist, pathLength, project } from '../../../shared/geometry';
 import type { Frame } from '../../../shared/playback';
-import type { DrawPath, PathKind, Pt, Team, TokenKind } from '../../../shared/types';
+import type { DrawPath, DrillDoc, PathKind, Pt, Team, TokenKind } from '../../../shared/types';
 import { DrillView, tokenColor } from '../rink/DrillView';
 import { RINK_L, RINK_W, unrotatePt } from '../rink/Rink';
 import { ContextMenu, type MenuEntry } from './ContextMenu';
@@ -52,9 +52,11 @@ interface Props {
   onInspect: () => void;
   /** Playback: how far each line of the playing step has been travelled. */
   progress?: Record<string, number> | null;
+  /** The drill along the route being edited (only that option's steps and lines). */
+  viewDoc: DrillDoc;
 }
 
-export function Canvas({ frame, readOnly, svgRef, activeIndex, playback, rotated, onInspect, progress = null }: Props) {
+export function Canvas({ frame, readOnly, svgRef, activeIndex, playback, rotated, onInspect, progress = null, viewDoc }: Props) {
   const s = useEditor();
   const { doc, meta, tool, selection, activeStepId, cleanup, team } = s;
   const [draft, setDraft] = useState<{ points: Pt[]; color: string } | null>(null);
@@ -451,10 +453,10 @@ export function Canvas({ frame, readOnly, svgRef, activeIndex, playback, rotated
     <>
       <DrillView
         ref={svgRef}
-        doc={doc}
+        doc={viewDoc}
         view={meta.rinkView}
         frame={frame}
-        activeStepId={doc.steps[activeIndex]?.id ?? activeStepId}
+        activeStepId={viewDoc.steps[activeIndex]?.id ?? activeStepId}
         // like onion-skinning in animation tools: earlier steps faint, later steps hidden, so each step reads on its own
         pathMode="upto-active"
         progress={playback ? progress : null}

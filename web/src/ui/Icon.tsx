@@ -11,6 +11,14 @@ const SHAPES = {
       <path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21" />
     </>
   ),
+  fork: (
+    <>
+      <circle cx="6" cy="5" r="2" />
+      <circle cx="6" cy="19" r="2" />
+      <circle cx="18" cy="19" r="2" />
+      <path d="M6 7v10M6 12c0-3 12-2 12 5" />
+    </>
+  ),
   rec: <circle cx="12" cy="12" r="6" fill="currentColor" />,
   quiz: (
     <>

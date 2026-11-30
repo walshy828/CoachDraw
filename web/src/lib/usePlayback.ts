@@ -31,19 +31,25 @@ export interface Playback {
   prev: () => void;
 }
 
-export function usePlayback(doc: DrillDoc, editingStepIndex = 0): Playback {
+/**
+ * `holdAfter`: step indexes after which playback pauses on its own (steps a read follows), so players can be
+ * asked what they see before the play goes on.
+ */
+export function usePlayback(doc: DrillDoc, editingStepIndex = 0, holdAfter: number[] = []): Playback {
   const timeline = useMemo(() => buildTimeline(doc), [doc]);
+  const holds = holdAfter.map((i) => timeline.starts[i + 1]).filter((h) => h !== undefined);
   const [active, setActive] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [t, setT] = useState(0);
   const [speed, setSpeed] = useState(1);
   const [mode, setMode] = useState<PlayMode>('all');
   const [loop, setLoop] = useState(false);
-  const ref = useRef({ t: 0, speed: 1, mode: 'all' as PlayMode, loop: false, tl: timeline });
+  const ref = useRef({ t: 0, speed: 1, mode: 'all' as PlayMode, loop: false, tl: timeline, holds });
   ref.current.loop = loop;
   ref.current.speed = speed;
   ref.current.mode = mode;
   ref.current.tl = timeline;
+  ref.current.holds = holds;
 
   const apply = useCallback((v: number) => {
     ref.current.t = v;
@@ -55,12 +61,19 @@ export function usePlayback(doc: DrillDoc, editingStepIndex = 0): Playback {
     let raf = 0;
     let last = performance.now();
     const tick = (now: number) => {
-      const dt = Math.min(0.1, (now - last) / 1000);
+      // the first frame's timestamp can be a little before the effect ran: never step the clock backwards
+      const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
       last = now;
       const { tl, mode: m, speed: sp } = ref.current;
       const i = stepIndexAt(tl, ref.current.t);
       const limit = m === 'step' ? tl.starts[i] + tl.durations[i] : tl.total;
       const nt = ref.current.t + dt * sp;
+      const hold = ref.current.holds.find((h) => ref.current.t < h - 1e-6 && nt >= h && h < limit);
+      if (hold !== undefined) {
+        apply(hold);
+        setPlaying(false);
+        return;
+      }
       if (nt >= limit) {
         if (ref.current.loop) {
           // restart the whole drill, or just this step, and keep going
