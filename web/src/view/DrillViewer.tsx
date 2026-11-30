@@ -8,6 +8,7 @@ import { DrillView, tokenColor } from '../rink/DrillView';
 import { playerJobs } from '../../../shared/roles';
 import { Icon } from '../ui/Icon';
 import { INK_COLORS, INK_WIDTHS, InkLayer, useInk } from './ink';
+import { QuizCard, QuizLayer, useQuiz } from './quiz';
 
 const SPEEDS = [0.5, 1, 2];
 const HIDE_AFTER_MS = 3500;
@@ -43,6 +44,11 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
   const swipe = useRef<{ x: number; y: number; id: number } | null>(null);
   const swiped = useRef(false);
   const sheet = useRef<SVGSVGElement | null>(null);
+  const quiz = useQuiz(doc, pb, fit.rotated);
+  const quizOn = !!quiz.q;
+  const quizExit = useRef(quiz.exit);
+  quizExit.current = quiz.exit;
+  const canQuiz = doc.steps.length > 0 && doc.tokens.some((t) => t.kind === 'player' || t.kind === 'goalie');
 
   const step = doc.steps[pb.stepIndex];
   const hasNotes = !!(drill.description || drill.notes || doc.steps.length);
@@ -56,10 +62,10 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
 
   // controls tuck away a few seconds after the drill starts playing
   useEffect(() => {
-    if (!chrome || !pb.playing || drawing || notes) return;
+    if (!chrome || !pb.playing || drawing || notes || quizOn) return;
     const t = setTimeout(() => setChrome(false), HIDE_AFTER_MS);
     return () => clearTimeout(t);
-  }, [chrome, pb.playing, drawing, notes, bump]);
+  }, [chrome, pb.playing, drawing, notes, bump, quizOn]);
 
   // keep the screen on while the coach is standing at the boards
   useEffect(() => {
@@ -90,6 +96,7 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
         setDrawing(false);
         setNotes(false);
         setFocus(null);
+        quizExit.current();
       }
     };
     window.addEventListener('keydown', onKey);
@@ -137,6 +144,15 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
   /** Tap a skater to follow them; tap them again to release. */
   const onStageTap = (e: React.MouseEvent) => {
     if (drawing) return;
+    if (quiz.q) {
+      // in a quiz the ice is for answering; before it starts, tapping a player picks who you are
+      if (quiz.q.phase === 'pick') {
+        const el = (e.target as Element).closest?.('[data-kind="token"]') as SVGElement | null;
+        const tok = el && doc.tokens.find((t) => t.id === el.dataset.id);
+        if (tok && (tok.kind === 'player' || tok.kind === 'goalie')) quiz.pick(tok.id);
+      }
+      return;
+    }
     if (swiped.current) {
       swiped.current = false;
       return;
@@ -160,7 +176,16 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
         onPointerUp: ink.handlers.onPointerUp,
         onPointerCancel: ink.handlers.onPointerCancel,
       }
-    : {};
+    : quiz.handlers;
+
+  const startQuiz = () => {
+    setDrawing(false);
+    setNotes(false);
+    setAllJobs(false);
+    quiz.start(focus);
+    setFocus(null);
+    poke();
+  };
 
   return (
     <div className={`viewer ${bars ? 'bars' : ''} ${drawing ? 'drawing' : ''}`}>
@@ -170,7 +195,7 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
         onClick={onStageTap}
         onPointerDown={(e) => {
           swiped.current = false;
-          swipe.current = drawing ? null : { x: e.clientX, y: e.clientY, id: e.pointerId };
+          swipe.current = drawing || quizOn ? null : { x: e.clientX, y: e.clientY, id: e.pointerId };
         }}
         onPointerUp={(e) => {
           const g = swipe.current;
@@ -191,11 +216,18 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
           activeStepId={step?.id}
           pathMode="upto-active"
           progress={pb.progress}
-          focusId={focus}
+          focusId={quizOn ? null : focus}
+          selected={quiz.q?.tokenId ? { kind: 'token', id: quiz.q.tokenId } : null}
+          hideActive={quiz.q?.phase === 'guess' || quiz.q?.phase === 'pick'}
           badges
           rotated={fit.rotated}
-          className={`rink-svg ${drawing ? 'inking' : ''}`}
-          overlay={<InkLayer strokes={ink.strokes} />}
+          className={`rink-svg ${drawing ? 'inking' : ''} ${quiz.q?.phase === 'guess' ? 'quizzing' : ''}`}
+          overlay={
+            <>
+              <InkLayer strokes={ink.strokes} />
+              {quiz.q && <QuizLayer q={quiz.q} doc={doc} tl={pb.timeline} />}
+            </>
+          }
           {...pointerHandlers}
         />
       </div>
@@ -221,6 +253,11 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
               <Icon name="erase" />
             </button>
           )}
+          {canQuiz && (
+            <button className={`icon-btn ${quizOn ? 'on' : ''}`} onClick={quizOn ? quiz.exit : startQuiz} aria-label={quizOn ? 'Leave quiz' : 'Quiz: where do I go?'} title="Quiz: where do I go?">
+              <Icon name="quiz" />
+            </button>
+          )}
           <button className="icon-btn" onClick={startDrawing} aria-label="Draw on the ice">
             <Icon name="pen" />
           </button>
@@ -238,7 +275,7 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
       </header>
 
       {/* "what do I do?": the followed player's job, which stays up while the drill plays */}
-      {focused && job && !drawing && (
+      {focused && job && !drawing && !quizOn && (
         <section className={`v-role glass ${bars ? '' : 'up'}`} aria-label={`${focusName}'s job`} aria-live="polite">
           <header>
             <i style={{ background: tokenColor(doc, focused) }} />
@@ -270,8 +307,14 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
         </section>
       )}
 
+      {quizOn && !drawing && (
+        <div className="v-quiz-wrap">
+          <QuizCard quiz={quiz} doc={doc} tl={pb.timeline} playing={pb.playing} />
+        </div>
+      )}
+
       {/* bottom: coaching point + transport */}
-      <footer className="v-bottom">
+      <footer className="v-bottom" hidden={quizOn}>
         {!focused && hint && chrome && !drawing && <div className="v-follow glass hint">Tap a player to see their job</div>}
         {step && (step.title || step.caption) && (
           <button className="v-caption glass" onClick={() => setNotes(true)} aria-label="Open steps">

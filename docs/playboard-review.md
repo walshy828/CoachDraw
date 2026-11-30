@@ -43,12 +43,19 @@ Tests: `tests/reveal.test.ts` covers line slicing and per-line progress. All 42 
 - The coach can replace any job with their own words in the editor (player → *Job, color & more…* → *Job in step N*). Stored on the step as `roles`, so shared links show it too.
 - Code: `shared/roles.ts`, tests in `tests/roles.test.ts`.
 
+### Follow-up: Quiz mode ("where do I go?")
+
+- The **?** button in the viewer starts a quiz. The player taps who they are (or it uses the player they were following), then for each step drags a **?** dot to where they think they finish. That step's lines stay hidden until they answer.
+- **Check** plays the step and rings the right spot: green "Spot on!" within 10 ft, amber "Close" within 25 ft, red "Not quite" with the distance. Their job for the step is shown underneath. Standing still is a valid answer ("Stays here").
+- At the end: score per step as coloured dots, *Try again* or *Done*. Works on shared links, and on the rotated phone rink.
+- Code: `shared/quiz.ts` (answer and grading, tested in `tests/quiz.test.ts`) and `web/src/view/quiz.tsx` (flow, overlay and card).
+
 ## Recommended next steps (not built yet)
 
 In rough order of value to coaches and players:
 
 1. ~~**"What do I do?" player cards.**~~ **Built** (see below).
-2. **Quiz / predict mode.** Pause before each step and ask the player to drag their dot to where they should go, then reveal the answer. Active recall works better than watching, and it turns the playboard into homework.
+2. ~~**Quiz / predict mode.**~~ **Built** (see below).
 3. **Opponent reactions and "reads".** Branching steps ("if D pinches, chip it; if not, carry it in"), shown as two buttons at a step. Power-play and breakout options are really decision trees.
 4. **Record the telestrator.** Let the coach press record in the viewer, draw and talk over the play, and share the replay (ink plus audio, synced to playback). This is the closest digital version of the coach at the whiteboard.
 5. **Positional zones and support triangles.** Optional shaded areas (lanes, coverage zones, triangle between three players) per step, for system play like a 1-2-2 trap or PK box.

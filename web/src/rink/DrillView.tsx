@@ -198,10 +198,12 @@ interface DrillViewProps extends Omit<React.SVGProps<SVGSVGElement>, 'viewBox' |
   focusId?: string | null;
   /** Playback: how far each line of the playing step has been travelled (see pathProgress). */
   progress?: Record<string, number> | null;
+  /** Quiz: leave out the active step's lines so they don't give the answer away. */
+  hideActive?: boolean;
 }
 
 export const DrillView = forwardRef<SVGSVGElement, DrillViewProps>(function DrillView(
-  { doc, view, frame, activeStepId = null, pathMode = 'all', selected = null, badges = false, timing = false, preview = null, rotated = false, overlay = null, focusId = null, progress = null, ...svg },
+  { doc, view, frame, activeStepId = null, pathMode = 'all', selected = null, badges = false, timing = false, preview = null, rotated = false, overlay = null, focusId = null, progress = null, hideActive = false, ...svg },
   ref,
 ) {
   const stepIndex = new Map(doc.steps.map((s, i) => [s.id, i]));
@@ -212,6 +214,7 @@ export const DrillView = forwardRef<SVGSVGElement, DrillViewProps>(function Dril
   const visible = doc.paths
     .map((p) => {
       const idx = stepIndex.get(p.stepId) ?? 0;
+      if (hideActive && idx === activeIdx) return null;
       let opacity = 1;
       if (activeIdx >= 0) {
         if (pathMode === 'upto-active') {
