@@ -1,5 +1,5 @@
 import type { Recording } from '../../../shared/recording';
-import type { Drill, DrillDoc, DrillMeta } from '../../../shared/types';
+import type { Drill, DrillDoc, DrillMeta, Practice, SharedPractice } from '../../../shared/types';
 
 export interface User {
   id: number;
@@ -49,7 +49,23 @@ export const api = {
   sharedRecordings: (token: string) => req<Recording[]>('GET', `/api/shared/${encodeURIComponent(token)}/recordings`),
   saveRecording: (id: number, r: NewRecording) => req<Recording>('POST', `/api/drills/${id}/recordings`, r),
   deleteRecording: (id: number, rid: number) => req<{ ok: true }>('DELETE', `/api/drills/${id}/recordings/${rid}`),
+  listPractices: () => req<Practice[]>('GET', '/api/practices'),
+  getPractice: (id: number) => req<Practice>('GET', `/api/practices/${id}`),
+  createPractice: (p: PracticePayload) => req<Practice>('POST', '/api/practices', p),
+  updatePractice: (id: number, p: PracticePayload) => req<Practice>('PUT', `/api/practices/${id}`, p),
+  deletePractice: (id: number) => req<{ ok: true }>('DELETE', `/api/practices/${id}`),
+  sharePractice: (id: number) => req<{ shareToken: string }>('POST', `/api/practices/${id}/share`),
+  unsharePractice: (id: number) => req<{ shareToken: null }>('DELETE', `/api/practices/${id}/share`),
+  sharedPractice: (token: string) => req<SharedPractice>('GET', `/api/shared-practice/${encodeURIComponent(token)}`),
 };
+
+export type PracticePayload = Pick<Practice, 'title' | 'date' | 'startTime' | 'notes' | 'items'>;
+
+/** Talk-throughs of a drill seen through a practice's team link. */
+export const practiceTalk = (token: string, drillId: number): TalkSource => ({
+  list: () => req<Recording[]>('GET', `/api/shared-practice/${encodeURIComponent(token)}/drills/${drillId}/recordings`),
+  audioUrl: (rid) => `/api/shared-practice/${encodeURIComponent(token)}/drills/${drillId}/recordings/${rid}/audio`,
+});
 
 export interface NewRecording {
   title: string;

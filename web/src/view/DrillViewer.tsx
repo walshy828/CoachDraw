@@ -27,13 +27,15 @@ interface Props {
   onEdit?: () => void;
   /** Coach talk-throughs: where to load them from, and (owner only) save/delete them. */
   talk?: TalkSource;
+  /** Inside a practice: which drill this is, today's focus, and stepping to the neighbours. */
+  practice?: { index: number; total: number; focus?: string; onPrev?: () => void; onNext?: () => void; exitLabel?: string };
 }
 
 /**
  * Full-screen presenter for phones and tablets. The ice takes the whole screen; every control floats over it and
  * tucks away while the drill plays. The pen opens a telestrator tray for temporary drawing.
  */
-export function DrillViewer({ drill, onExit, onEdit, talk }: Props) {
+export function DrillViewer({ drill, onExit, onEdit, talk, practice }: Props) {
   // with reads the drill plays along one route: the chosen option at each fork
   const [route, setRoute] = useState<Route>({});
   const doc = useMemo(() => routeDoc(drill.doc, route), [drill.doc, route]);
@@ -293,12 +295,25 @@ export function DrillViewer({ drill, onExit, onEdit, talk }: Props) {
       <header className="v-top">
         <div className="bar-pill glass left">
           {onExit && (
-            <button className="icon-btn" onClick={onExit} aria-label="Back to your drills">
+            <button className="icon-btn" onClick={onExit} aria-label={practice?.exitLabel ?? 'Back to your drills'}>
               <Icon name="back" />
             </button>
           )}
           {!onExit && <span className="brand" aria-hidden="true">🏒</span>}
           <h1 className="shared-title">{drill.name}</h1>
+          {practice && (
+            <span className="v-practice-nav">
+              <button className="icon-btn" onClick={practice.onPrev} disabled={!practice.onPrev} aria-label="Previous drill">
+                <Icon name="prev" size={18} />
+              </button>
+              <small>
+                {practice.index + 1}/{practice.total}
+              </small>
+              <button className="icon-btn" onClick={practice.onNext} disabled={!practice.onNext} aria-label="Next drill">
+                <Icon name="next" size={18} />
+              </button>
+            </span>
+          )}
         </div>
         <div className="bar-pill glass right">
           {ink.hasInk && (
@@ -438,7 +453,8 @@ export function DrillViewer({ drill, onExit, onEdit, talk }: Props) {
             </span>
           </button>
         )}
-        {!focused && hint && chrome && !drawing && <div className="v-follow glass hint">Tap a player to see their job</div>}
+        {practice?.focus && chrome && !drawing && <div className="v-follow glass hint focus">Focus: {practice.focus}</div>}
+        {!focused && hint && chrome && !drawing && !practice?.focus && <div className="v-follow glass hint">Tap a player to see their job</div>}
         {step && (step.title || step.caption) && (
           <button className="v-caption glass" onClick={() => setNotes(true)} aria-label="Open steps">
             <b>
@@ -553,6 +569,11 @@ export function DrillViewer({ drill, onExit, onEdit, talk }: Props) {
             </button>
           </header>
           <div className="sheet-body panel-body">
+            {practice?.focus && (
+              <p className="v-focus">
+                <b>Today's focus:</b> {practice.focus}
+              </p>
+            )}
             {drill.description && <p>{drill.description}</p>}
             {takes.length > 0 && (
               <div className="talk-list">

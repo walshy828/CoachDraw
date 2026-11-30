@@ -73,6 +73,13 @@ Tests: `tests/reveal.test.ts` covers line slicing and per-line progress. All 42 
 - They render in the editor, viewer, shared links, thumbnails and print; they are hidden while a quiz question is open and follow the option chosen at a read. Deleting a player drops them from links (a link with fewer than two players goes).
 - Data: `areas` on the drill (`shared/areas.ts`, tested in `tests/areas.test.ts`); the server keeps them and drops malformed ones.
 
+### Follow-up: Practice plans and the team link
+
+- Library has *Drills* and *Practices* tabs. A practice has a title, date, ice time, notes and an ordered list of drills, each with minutes and a focus note. The editor shows each slot's start time and the total (e.g. 6:00 – 6:28 PM), autosaves, and adds drills from a searchable list of your library.
+- *Share with team* makes one public link (`/p/…`, phone share sheet or copied). Players see the agenda, tap a drill to open it full-screen with "Focus: …" on the ice and ‹ 2/3 › to move between drills, and can watch that drill's talk-throughs. Only drills listed in the practice (and still in the coach's library) are reachable through the link.
+- *Print plan*: schedule table, then each drill's diagram and steps on its own page.
+- Data: `practices` table; owner-only API under `/api/practices`, public read under `/api/shared-practice/:token`. Drill slots must be the owner's own drills (others are dropped on save). Covered in `tests/api.test.ts`.
+
 ## Recommended next steps (not built yet)
 
 In rough order of value to coaches and players:
@@ -82,7 +89,7 @@ In rough order of value to coaches and players:
 3. ~~**Opponent reactions and "reads".**~~ **Built** (see below).
 4. ~~**Record the telestrator.**~~ **Built** (see below).
 5. ~~**Positional zones and support triangles.**~~ **Built** (see below).
-6. **Practice plan and team sharing.** Group drills into a practice with times and a team link, so players see tonight's drills before they hit the ice.
+6. ~~**Practice plan and team sharing.**~~ **Built** (see below).
 7. **Speed presets per age group** (U9 skate speeds are not U18 speeds), and a "slow-mo on passes" option so young eyes can follow the puck.
 
 ## Sources

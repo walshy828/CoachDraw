@@ -155,4 +155,49 @@ describe('api', () => {
     ).body;
     expect(d.doc.areas).toEqual([zone, link]);
   });
+
+  it('builds practices from your own drills and shares them with the team', async () => {
+    const a = await signUp('prac@example.com');
+    const b = await signUp('prac2@example.com');
+    const d1 = (await a.post('/api/drills').send({ name: 'Warm-up', doc })).body;
+    const d2 = (await a.post('/api/drills').send({ name: 'Breakout', doc })).body;
+    const foreign = (await b.post('/api/drills').send({ name: 'Not yours', doc })).body;
+    await a.post(`/api/drills/${d2.id}/recordings`).send({ title: 'Talk', duration: 2, events: [] });
+
+    const made = await a.post('/api/practices').send({
+      title: 'Tuesday',
+      date: '2026-12-01',
+      startTime: '18:00',
+      items: [
+        { drillId: d1.id, minutes: 10, note: 'Get the legs going' },
+        { drillId: foreign.id, minutes: 10, note: 'sneaky' },
+        { drillId: d2.id, minutes: 999, note: '' },
+      ],
+    });
+    expect(made.status).toBe(201);
+    // other coaches' drills are dropped; minutes are clamped
+    expect(made.body.items).toEqual([
+      { drillId: d1.id, minutes: 10, note: 'Get the legs going' },
+      { drillId: d2.id, minutes: 180, note: '' },
+    ]);
+    expect((await b.get(`/api/practices/${made.body.id}`)).status).toBe(404);
+    expect((await a.get('/api/practices')).body).toHaveLength(1);
+
+    const { shareToken } = (await a.post(`/api/practices/${made.body.id}/share`)).body;
+    const team = await request(app).get(`/api/shared-practice/${shareToken}`);
+    expect(team.status).toBe(200);
+    expect(team.body.title).toBe('Tuesday');
+    expect(team.body.drills.map((x: { name: string }) => x.name)).toEqual(['Warm-up', 'Breakout']);
+    expect(team.body.drills.every((x: { shareToken: unknown }) => x.shareToken === null)).toBe(true);
+    // talk-throughs of drills in the practice come along; other drills don't
+    expect((await request(app).get(`/api/shared-practice/${shareToken}/drills/${d2.id}/recordings`)).body).toHaveLength(1);
+    expect((await request(app).get(`/api/shared-practice/${shareToken}/drills/${foreign.id}/recordings`)).status).toBe(404);
+
+    // a deleted drill quietly drops out of the team view
+    await a.delete(`/api/drills/${d1.id}`);
+    expect((await request(app).get(`/api/shared-practice/${shareToken}`)).body.items).toHaveLength(1);
+
+    await a.delete(`/api/practices/${made.body.id}/share`);
+    expect((await request(app).get(`/api/shared-practice/${shareToken}`)).status).toBe(404);
+  });
 });

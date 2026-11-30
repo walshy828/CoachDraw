@@ -106,6 +106,33 @@ export interface Drill extends DrillMeta {
   updatedAt: string;
 }
 
+/** One drill slot in a practice. */
+export interface PracticeItem {
+  drillId: number;
+  minutes: number;
+  /** What to focus on in this practice (e.g. "Ds: head up before the pass"). */
+  note: string;
+}
+
+export interface Practice {
+  id: number;
+  title: string;
+  /** YYYY-MM-DD, or '' when undated. */
+  date: string;
+  /** HH:MM ice time, or ''. */
+  startTime: string;
+  notes: string;
+  items: PracticeItem[];
+  shareToken: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A practice as the team sees it from its link: the drills come along so phones need nothing else. */
+export interface SharedPractice extends Practice {
+  drills: Drill[];
+}
+
 export const CATEGORIES = [
   'Warm-up',
   'Breakout',

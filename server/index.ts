@@ -7,6 +7,7 @@ import { db } from './db';
 import { toDrill, type Row } from './drills';
 import { listRecordings, sendAudio } from './recordings';
 import { drillsRouter } from './routes/drills';
+import { practicesRouter, sharedPracticeRouter } from './practices';
 
 export function createApp() {
   const app = express();
@@ -26,6 +27,8 @@ export function createApp() {
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
   app.use('/api/auth', authRouter);
   app.use('/api/drills', drillsRouter);
+  app.use('/api/practices', practicesRouter);
+  app.use('/api/shared-practice', sharedPracticeRouter);
 
   app.get('/api/shared/:token', (req, res) => {
     const row = db.prepare('SELECT * FROM drills WHERE share_token = ?').get(req.params.token) as Row | undefined;

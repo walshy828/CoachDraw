@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { PracticeList } from './Practices';
 import { buildTimeline } from '../../../shared/playback';
 import { CATEGORIES, type Drill, type RinkView } from '../../../shared/types';
 import { blankDoc, blankMeta } from '../editor/store';
@@ -22,6 +23,8 @@ export default function LibraryPage({ user, onLogout }: { user: User; onLogout: 
   const [error, setError] = useState('');
   const [newOpen, setNewOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'practices' ? 'practices' : 'drills';
 
   const refresh = () => api.listDrills().then(setDrills).catch((e) => setError(e.message));
   useEffect(() => {
@@ -59,6 +62,16 @@ export default function LibraryPage({ user, onLogout }: { user: User; onLogout: 
         <button className="btn" onClick={onLogout}>Sign out</button>
       </header>
       <div className="lib-body">
+        <div className="seg lib-tabs" role="tablist" aria-label="Library">
+          <button role="tab" aria-selected={tab === 'drills'} className={tab === 'drills' ? 'on' : ''} onClick={() => setParams({})}>
+            Drills
+          </button>
+          <button role="tab" aria-selected={tab === 'practices'} className={tab === 'practices' ? 'on' : ''} onClick={() => setParams({ tab: 'practices' })}>
+            Practices
+          </button>
+        </div>
+        {tab === 'practices' ? <PracticeList drills={drills} /> : (
+        <>
         <div className="lib-controls">
           <input type="search" placeholder="Search drills…" value={q} onChange={(e) => setQ(e.target.value)} />
           <select value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Category">
@@ -124,6 +137,8 @@ export default function LibraryPage({ user, onLogout }: { user: User; onLogout: 
           <p className="muted foot">
             <button className="link" onClick={() => api.addSamples().then(setDrills)}>Add the sample drills again</button>
           </p>
+        )}
+        </>
         )}
       </div>
     </div>
