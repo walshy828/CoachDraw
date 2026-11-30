@@ -5,11 +5,14 @@ import path from 'node:path';
 import { authRouter } from './auth';
 import { db } from './db';
 import { toDrill, type Row } from './drills';
+import { listRecordings, sendAudio } from './recordings';
 import { drillsRouter } from './routes/drills';
 
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
+  // talk-throughs carry their audio as base64 JSON, so they get a bigger allowance than everything else
+  app.post('/api/drills/:id/recordings', express.json({ limit: '36mb' }));
   app.use(express.json({ limit: '2mb' }));
   app.use(cookieParser());
 
@@ -29,6 +32,18 @@ export function createApp() {
     if (!row) return res.status(404).json({ error: 'This shared drill is no longer available' });
     const d = toDrill(row);
     res.json({ ...d, id: 0, shareToken: null });
+  });
+
+  const sharedRow = (token: string) => db.prepare('SELECT * FROM drills WHERE share_token = ?').get(token) as Row | undefined;
+  app.get('/api/shared/:token/recordings', (req, res) => {
+    const row = sharedRow(req.params.token);
+    if (!row) return res.status(404).json({ error: 'This shared drill is no longer available' });
+    res.json(listRecordings(row.id));
+  });
+  app.get('/api/shared/:token/recordings/:rid/audio', (req, res) => {
+    const row = sharedRow(req.params.token);
+    if (!row) return res.status(404).json({ error: 'This shared drill is no longer available' });
+    sendAudio(row.id, req.params.rid, res);
   });
 
   const webDir = path.resolve(process.env.WEB_DIR ?? 'dist/web');

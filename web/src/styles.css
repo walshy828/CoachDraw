@@ -445,6 +445,32 @@ label > input, label > select, label > textarea { color: var(--ink); }
 /* viewer: follow-a-player pill and one-time hint */
 .v-follow { align-self: center; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; font-weight: 700; font-size: 14px; color: inherit; cursor: pointer; }
 .v-follow i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
+/* talk-throughs: record, save, watch */
+.rec-btn { color: #ef4444; }
+.v-rec-wrap { position: absolute; z-index: 33; top: calc(env(safe-area-inset-top) + 64px); left: 0; right: 0; display: flex; justify-content: center; pointer-events: none; }
+.v-rec { pointer-events: auto; display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 14px; border: 1px solid #ef4444; border-radius: 999px; box-shadow: var(--shadow); }
+.v-rec small { color: var(--muted); max-width: 40vw; }
+.viewer.recording .v-role { top: calc(env(safe-area-inset-top) + 116px); }
+.viewer.recording .v-role.up { top: calc(env(safe-area-inset-top) + 116px); }
+.rec-dot { width: 12px; height: 12px; border-radius: 50%; background: #ef4444; animation: quiz-pulse 1s ease-in-out infinite; }
+.btn.danger-solid { background: #ef4444; border-color: #ef4444; color: #fff; min-height: 38px; }
+.v-modal { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(0,0,0,.45); padding: 16px; }
+.v-save { width: min(420px, 100%); padding: 16px; border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); display: grid; gap: 10px; }
+.v-save h2 { margin: 0; font-size: 18px; }
+.v-save p { margin: 0; }
+.v-watch { display: inline-flex; align-items: center; gap: 8px; max-width: min(560px, 100%); min-height: 40px; padding: 0 16px; border: 1px solid var(--accent); border-radius: 999px; color: inherit; font-size: 14px; cursor: pointer; box-shadow: var(--shadow); }
+.v-watch span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v-replay { pointer-events: auto; width: min(640px, 100%); padding: 8px 12px 10px; border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); }
+.v-replay-head { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.v-replay-head b { margin-right: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v-replay-head .icon-btn { width: 32px; height: 32px; }
+.v-replay-row { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+.v-replay-row input { flex: 1; min-width: 0; height: 36px; accent-color: var(--accent); }
+.v-replay-time { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); }
+.talk-list { display: grid; gap: 6px; margin: 8px 0 12px; }
+.talk-row { display: flex; gap: 6px; align-items: center; }
+.talk-row .btn { flex: 1; display: flex; align-items: center; gap: 8px; text-align: left; }
+
 /* quiz: "where do I go?" */
 .v-quiz-wrap { position: absolute; z-index: 32; left: 0; right: 0; bottom: env(safe-area-inset-bottom); display: flex; justify-content: center; padding: 0 10px 10px; pointer-events: none; }
 .v-quiz { pointer-events: auto; width: min(520px, 100%); padding: 8px 14px 12px; border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); }

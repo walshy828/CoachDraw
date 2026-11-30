@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import type { RecEvent } from '../../../shared/recording';
 import type { Pt } from '../../../shared/types';
 import { unrotatePt } from '../rink/Rink';
 
@@ -36,7 +37,13 @@ export function strokePath(pts: Pt[]): string {
  * Temporary telestrator-style ink for the viewer. Strokes live in rink coordinates, so they stay put on the ice
  * when the screen rotates or resizes, and nothing here is saved with the drill.
  */
-export function useInk(rotated: boolean) {
+/** Ink actions as talk-through events (the recorder adds the timestamps). */
+export type InkEvent = RecEvent extends infer E ? (E extends { k: 'down' | 'pt' | 'up' | 'undo' | 'clear' } ? Omit<E, 'at'> : never) : never;
+
+export function useInk(rotated: boolean, onEvent?: (e: InkEvent) => void) {
+  const emit = useRef(onEvent);
+  emit.current = onEvent;
+  const lastPt = useRef<Pt | null>(null);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const [color, setColor] = useState(INK_COLORS[0]);
   const [width, setWidth] = useState(INK_WIDTHS[1]);
@@ -49,7 +56,9 @@ export function useInk(rotated: boolean) {
       const pt = svg.createSVGPoint();
       pt.x = e.clientX;
       pt.y = e.clientY;
-      const root = pt.matrixTransform(svg.getScreenCTM()!.inverse());
+      const m = pt.matrixTransform(svg.getScreenCTM()!.inverse());
+      // plain object: SVGPoint doesn't survive JSON (talk-throughs save these)
+      const root = { x: m.x, y: m.y };
       return rotated ? unrotatePt(root) : root;
     },
     [rotated],
@@ -63,33 +72,37 @@ export function useInk(rotated: boolean) {
     const id = nextId.current++;
     live.current = { id, pointerId: e.pointerId };
     const p = toRink(e.currentTarget, e);
+    lastPt.current = p;
     setStrokes((s) => [...s, { id, points: [p], color, width, laser }]);
+    emit.current?.({ k: 'down', id, color, width, laser, p });
   };
 
   const move = (e: React.PointerEvent<SVGSVGElement>) => {
     const cur = live.current;
     if (!cur || e.pointerId !== cur.pointerId) return;
     // coalesced events keep fast pen strokes smooth
-    const events = e.nativeEvent.getCoalescedEvents?.() ?? [e.nativeEvent];
+    const coalesced = e.nativeEvent.getCoalescedEvents?.() ?? [];
+    const events = coalesced.length ? coalesced : [e.nativeEvent];
     const svg = e.currentTarget;
-    const pts = events.map((ev) => toRink(svg, ev));
-    setStrokes((all) =>
-      all.map((s) => {
-        if (s.id !== cur.id) return s;
-        const points = [...s.points];
-        for (const p of pts) {
-          const last = points[points.length - 1];
-          if (Math.hypot(p.x - last.x, p.y - last.y) >= MIN_STEP) points.push(p);
-        }
-        return points.length === s.points.length ? s : { ...s, points };
-      }),
-    );
+    const added: Pt[] = [];
+    for (const ev of events) {
+      const p = toRink(svg, ev);
+      const last = lastPt.current;
+      if (!last || Math.hypot(p.x - last.x, p.y - last.y) >= MIN_STEP) {
+        added.push(p);
+        lastPt.current = p;
+      }
+    }
+    if (!added.length) return;
+    setStrokes((all) => all.map((s) => (s.id === cur.id ? { ...s, points: [...s.points, ...added] } : s)));
+    emit.current?.({ k: 'pt', id: cur.id, p: added });
   };
 
   const up = (e: React.PointerEvent<SVGSVGElement>) => {
     const cur = live.current;
     if (!cur || e.pointerId !== cur.pointerId) return;
     live.current = null;
+    emit.current?.({ k: 'up', id: cur.id });
     setStrokes((all) => all.map((s) => (s.id === cur.id && s.laser ? { ...s, fading: true } : s)));
     setTimeout(() => setStrokes((all) => all.filter((s) => !(s.id === cur.id && s.laser))), LASER_LINGER_MS);
   };
@@ -103,11 +116,17 @@ export function useInk(rotated: boolean) {
     setWidth,
     setLaser,
     hasInk: strokes.some((s) => !s.laser),
-    undo: () => setStrokes((s) => {
-      const i = s.findLastIndex((x) => !x.laser);
-      return i < 0 ? s : s.filter((_, j) => j !== i);
-    }),
-    clear: () => setStrokes([]),
+    undo: () => {
+      emit.current?.({ k: 'undo' });
+      setStrokes((s) => {
+        const i = s.findLastIndex((x) => !x.laser);
+        return i < 0 ? s : s.filter((_, j) => j !== i);
+      });
+    },
+    clear: () => {
+      emit.current?.({ k: 'clear' });
+      setStrokes([]);
+    },
     handlers: { onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: up },
   };
 }

@@ -50,6 +50,14 @@ Tests: `tests/reveal.test.ts` covers line slicing and per-line progress. All 42 
 - At the end: score per step as coloured dots, *Try again* or *Done*. Works on shared links, and on the rotated phone rink.
 - Code: `shared/quiz.ts` (answer and grading, tested in `tests/quiz.test.ts`) and `web/src/view/quiz.tsx` (flow, overlay and card).
 
+### Follow-up: Recorded talk-throughs
+
+- The drill owner presses the red **record** button in the viewer and coaches as usual: play, pause, scrub, change steps, follow a player, draw or use the laser. A REC pill shows the time and a Stop button. The microphone is optional; without it the board is still recorded.
+- On Stop they name it and save. Players see a **Coach's talk-through** button above the controls (and every talk-through in the steps sheet), on the coach's view and on shared links. Watching it replays the voice with the board doing exactly what the coach did, with its own play/pause and scrubber.
+- Stored as events (drill clock changes, follows, ink strokes) plus compressed audio, so a minute of plain playback is a single clock event. Limits: 15 minutes, 20 per drill, 25 MB of audio. Owner-only to create or delete; shared links can read.
+- Code: `shared/recording.ts` (event model, replay, sanitising), `server/recordings.ts` and routes, `web/src/view/talk.tsx` (recorder, replayer, bars). Tests in `tests/recording.test.ts` and `tests/api.test.ts`.
+- Not yet tested with a real microphone in this environment; the board-only path and replay were verified in the browser.
+
 ## Recommended next steps (not built yet)
 
 In rough order of value to coaches and players:
@@ -57,7 +65,7 @@ In rough order of value to coaches and players:
 1. ~~**"What do I do?" player cards.**~~ **Built** (see below).
 2. ~~**Quiz / predict mode.**~~ **Built** (see below).
 3. **Opponent reactions and "reads".** Branching steps ("if D pinches, chip it; if not, carry it in"), shown as two buttons at a step. Power-play and breakout options are really decision trees.
-4. **Record the telestrator.** Let the coach press record in the viewer, draw and talk over the play, and share the replay (ink plus audio, synced to playback). This is the closest digital version of the coach at the whiteboard.
+4. ~~**Record the telestrator.**~~ **Built** (see below).
 5. **Positional zones and support triangles.** Optional shaded areas (lanes, coverage zones, triangle between three players) per step, for system play like a 1-2-2 trap or PK box.
 6. **Practice plan and team sharing.** Group drills into a practice with times and a team link, so players see tonight's drills before they hit the ice.
 7. **Speed presets per age group** (U9 skate speeds are not U18 speeds), and a "slow-mo on passes" option so young eyes can follow the puck.

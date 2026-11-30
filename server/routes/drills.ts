@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { requireAuth } from '../auth';
 import { db } from '../db';
 import { insertDrill, newShareToken, sanitizeDoc, sanitizeMeta, toDrill, type Row } from '../drills';
+import { createRecording, deleteRecording, listRecordings, sendAudio } from '../recordings';
 import { seedDrillsFor } from '../seed';
 
 export const drillsRouter = Router();
@@ -75,4 +76,29 @@ drillsRouter.delete('/:id/share', (req, res) => {
   if (!row) return res.status(404).json({ error: 'Drill not found' });
   db.prepare('UPDATE drills SET share_token = NULL WHERE id = ?').run(row.id);
   res.json({ shareToken: null });
+});
+
+// coach talk-throughs (voice + board actions) attached to a drill
+drillsRouter.get('/:id/recordings', (req, res) => {
+  const row = owned(req.params.id, req.userId!);
+  if (!row) return res.status(404).json({ error: 'Drill not found' });
+  res.json(listRecordings(row.id));
+});
+
+drillsRouter.post('/:id/recordings', (req, res) => {
+  const row = owned(req.params.id, req.userId!);
+  if (!row) return res.status(404).json({ error: 'Drill not found' });
+  createRecording(row.id, req, res);
+});
+
+drillsRouter.get('/:id/recordings/:rid/audio', (req, res) => {
+  const row = owned(req.params.id, req.userId!);
+  if (!row) return res.status(404).json({ error: 'Drill not found' });
+  sendAudio(row.id, req.params.rid, res);
+});
+
+drillsRouter.delete('/:id/recordings/:rid', (req, res) => {
+  const row = owned(req.params.id, req.userId!);
+  if (!row) return res.status(404).json({ error: 'Drill not found' });
+  deleteRecording(row.id, req.params.rid, res);
 });

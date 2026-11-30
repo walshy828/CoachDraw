@@ -1,3 +1,4 @@
+import type { Recording } from '../../../shared/recording';
 import type { Drill, DrillDoc, DrillMeta } from '../../../shared/types';
 
 export interface User {
@@ -44,4 +45,37 @@ export const api = {
   unshare: (id: number) => req<{ shareToken: null }>('DELETE', `/api/drills/${id}/share`),
   addSamples: () => req<Drill[]>('POST', '/api/drills/samples'),
   shared: (token: string) => req<Drill>('GET', `/api/shared/${encodeURIComponent(token)}`),
+  listRecordings: (id: number) => req<Recording[]>('GET', `/api/drills/${id}/recordings`),
+  sharedRecordings: (token: string) => req<Recording[]>('GET', `/api/shared/${encodeURIComponent(token)}/recordings`),
+  saveRecording: (id: number, r: NewRecording) => req<Recording>('POST', `/api/drills/${id}/recordings`, r),
+  deleteRecording: (id: number, rid: number) => req<{ ok: true }>('DELETE', `/api/drills/${id}/recordings/${rid}`),
 };
+
+export interface NewRecording {
+  title: string;
+  duration: number;
+  events: Recording['events'];
+  /** Base64 audio, when a microphone was available. */
+  audio?: string;
+  mime?: string;
+}
+
+/** Where a viewer loads (and, for the owner, saves) a drill's talk-throughs. */
+export interface TalkSource {
+  list: () => Promise<Recording[]>;
+  audioUrl: (rid: number) => string;
+  save?: (r: NewRecording) => Promise<Recording>;
+  remove?: (rid: number) => Promise<unknown>;
+}
+
+export const ownerTalk = (id: number): TalkSource => ({
+  list: () => api.listRecordings(id),
+  audioUrl: (rid) => `/api/drills/${id}/recordings/${rid}/audio`,
+  save: (r) => api.saveRecording(id, r),
+  remove: (rid) => api.deleteRecording(id, rid),
+});
+
+export const sharedTalk = (token: string): TalkSource => ({
+  list: () => api.sharedRecordings(token),
+  audioUrl: (rid) => `/api/shared/${encodeURIComponent(token)}/recordings/${rid}/audio`,
+});

@@ -5,6 +5,13 @@ const SHAPES = {
   close: <path d="M6 6l12 12M18 6L6 18" />,
   plus: <path d="M12 5v14M5 12h14" />,
   check: <path d="M5 12l5 5 9-10" />,
+  mic: (
+    <>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21" />
+    </>
+  ),
+  rec: <circle cx="12" cy="12" r="6" fill="currentColor" />,
   quiz: (
     <>
       <circle cx="12" cy="12" r="9" />

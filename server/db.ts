@@ -34,4 +34,15 @@ db.exec(`
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
   CREATE INDEX IF NOT EXISTS drills_owner ON drills(owner_id);
+  CREATE TABLE IF NOT EXISTS recordings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    drill_id INTEGER NOT NULL REFERENCES drills(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    duration REAL NOT NULL,
+    events TEXT NOT NULL,
+    audio BLOB,
+    mime TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS recordings_drill ON recordings(drill_id);
 `);

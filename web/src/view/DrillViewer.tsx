@@ -9,6 +9,9 @@ import { playerJobs } from '../../../shared/roles';
 import { Icon } from '../ui/Icon';
 import { INK_COLORS, INK_WIDTHS, InkLayer, useInk } from './ink';
 import { QuizCard, QuizLayer, useQuiz } from './quiz';
+import { fmtTime, RecordBar, ReplayBar, SaveTake, useRecorder, useReplay, type Take } from './talk';
+import type { TalkSource } from '../lib/api';
+import { MAX_RECORDING_SECONDS, type Recording } from '../../../shared/recording';
 
 const SPEEDS = [0.5, 1, 2];
 const HIDE_AFTER_MS = 3500;
@@ -21,18 +24,19 @@ interface Props {
   onExit?: () => void;
   /** Pencil button to jump to the editor (owner only). */
   onEdit?: () => void;
+  /** Coach talk-throughs: where to load them from, and (owner only) save/delete them. */
+  talk?: TalkSource;
 }
 
 /**
  * Full-screen presenter for phones and tablets. The ice takes the whole screen; every control floats over it and
  * tucks away while the drill plays. The pen opens a telestrator tray for temporary drawing.
  */
-export function DrillViewer({ drill, onExit, onEdit }: Props) {
+export function DrillViewer({ drill, onExit, onEdit, talk }: Props) {
   const { doc } = drill;
   const pb = usePlayback(doc, 0);
   const [turn, setTurn] = useState<boolean | null>(null);
   const fit = useFitRotation(drill.rinkView, turn);
-  const ink = useInk(fit.rotated);
   const [chrome, setChrome] = useState(true);
   const [drawing, setDrawing] = useState(false);
   const [palette, setPalette] = useState(false);
@@ -49,6 +53,41 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
   const quizExit = useRef(quiz.exit);
   quizExit.current = quiz.exit;
   const canQuiz = doc.steps.length > 0 && doc.tokens.some((t) => t.kind === 'player' || t.kind === 'goalie');
+  const recorder = useRecorder(pb, focus);
+  const ink = useInk(fit.rotated, recorder.onInk);
+  const replay = useReplay(pb, talk, setFocus);
+  const replayOn = !!replay.rec;
+  const [takes, setTakes] = useState<Recording[]>([]);
+  const [take, setTake] = useState<Take | null>(null);
+  const canRecord = !!talk?.save;
+
+  useEffect(() => {
+    talk?.list().then(setTakes).catch(() => setTakes([]));
+  }, [talk]);
+
+  const startRecording = async () => {
+    setNotes(false);
+    await recorder.start();
+    poke();
+  };
+  const stopRecording = async () => {
+    setDrawing(false);
+    setPalette(false);
+    const t = await recorder.stop();
+    if (t && t.duration >= 1) setTake(t);
+  };
+  // hard stop at the length limit
+  useEffect(() => {
+    if (recorder.recording && recorder.elapsed >= MAX_RECORDING_SECONDS) void stopRecording();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recorder.recording, recorder.elapsed]);
+
+  const watch = (r: Recording) => {
+    setNotes(false);
+    setDrawing(false);
+    quiz.exit();
+    void replay.open(r);
+  };
 
   const step = doc.steps[pb.stepIndex];
   const hasNotes = !!(drill.description || drill.notes || doc.steps.length);
@@ -143,7 +182,7 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
 
   /** Tap a skater to follow them; tap them again to release. */
   const onStageTap = (e: React.MouseEvent) => {
-    if (drawing) return;
+    if (drawing || replayOn) return;
     if (quiz.q) {
       // in a quiz the ice is for answering; before it starts, tapping a player picks who you are
       if (quiz.q.phase === 'pick') {
@@ -188,14 +227,14 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
   };
 
   return (
-    <div className={`viewer ${bars ? 'bars' : ''} ${drawing ? 'drawing' : ''}`}>
+    <div className={`viewer ${bars ? 'bars' : ''} ${drawing ? 'drawing' : ''} ${recorder.recording ? 'recording' : ''}`}>
       <div
         className="viewer-stage"
         ref={fit.ref}
         onClick={onStageTap}
         onPointerDown={(e) => {
           swiped.current = false;
-          swipe.current = drawing || quizOn ? null : { x: e.clientX, y: e.clientY, id: e.pointerId };
+          swipe.current = drawing || quizOn || replayOn ? null : { x: e.clientX, y: e.clientY, id: e.pointerId };
         }}
         onPointerUp={(e) => {
           const g = swipe.current;
@@ -224,7 +263,7 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
           className={`rink-svg ${drawing ? 'inking' : ''} ${quiz.q?.phase === 'guess' ? 'quizzing' : ''}`}
           overlay={
             <>
-              <InkLayer strokes={ink.strokes} />
+              <InkLayer strokes={replayOn ? replay.strokes : ink.strokes} />
               {quiz.q && <QuizLayer q={quiz.q} doc={doc} tl={pb.timeline} />}
             </>
           }
@@ -253,14 +292,21 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
               <Icon name="erase" />
             </button>
           )}
-          {canQuiz && (
+          {canRecord && !recorder.recording && !quizOn && !replayOn && (
+            <button className="icon-btn rec-btn" onClick={startRecording} aria-label="Record a talk-through" title="Record a talk-through (your voice + the board)">
+              <Icon name="rec" />
+            </button>
+          )}
+          {canQuiz && !recorder.recording && !replayOn && (
             <button className={`icon-btn ${quizOn ? 'on' : ''}`} onClick={quizOn ? quiz.exit : startQuiz} aria-label={quizOn ? 'Leave quiz' : 'Quiz: where do I go?'} title="Quiz: where do I go?">
               <Icon name="quiz" />
             </button>
           )}
-          <button className="icon-btn" onClick={startDrawing} aria-label="Draw on the ice">
-            <Icon name="pen" />
-          </button>
+          {!replayOn && (
+            <button className="icon-btn" onClick={startDrawing} aria-label="Draw on the ice">
+              <Icon name="pen" />
+            </button>
+          )}
           {hasNotes && (
             <button className={`icon-btn ${notes ? 'on' : ''}`} onClick={() => setNotes((v) => !v)} aria-label="Steps and notes" aria-expanded={notes}>
               <Icon name="steps" />
@@ -307,6 +353,31 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
         </section>
       )}
 
+      {recorder.recording && (
+        <div className="v-rec-wrap">
+          <RecordBar elapsed={recorder.elapsed} micOk={recorder.micOk} onStop={stopRecording} />
+        </div>
+      )}
+
+      {replay.rec && (
+        <div className="v-quiz-wrap">
+          <ReplayBar r={replay.rec} replay={replay} />
+        </div>
+      )}
+
+      {take && talk?.save && (
+        <SaveTake
+          take={take}
+          defaultTitle={`Talk-through ${takes.length + 1}`}
+          onDiscard={() => setTake(null)}
+          onSave={async (r) => {
+            const saved = await talk.save!(r);
+            setTakes((all) => [saved, ...all]);
+            setTake(null);
+          }}
+        />
+      )}
+
       {quizOn && !drawing && (
         <div className="v-quiz-wrap">
           <QuizCard quiz={quiz} doc={doc} tl={pb.timeline} playing={pb.playing} />
@@ -314,7 +385,15 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
       )}
 
       {/* bottom: coaching point + transport */}
-      <footer className="v-bottom" hidden={quizOn}>
+      <footer className="v-bottom" hidden={quizOn || replayOn}>
+        {takes[0] && !recorder.recording && !drawing && (
+          <button className="v-watch glass" onClick={() => watch(takes[0])} disabled={replay.loading}>
+            <Icon name="mic" size={18} />
+            <span>
+              <b>{replay.loading ? 'Loading…' : "Coach's talk-through"}</b> {takes[0].title} · {fmtTime(takes[0].duration)}
+            </span>
+          </button>
+        )}
         {!focused && hint && chrome && !drawing && <div className="v-follow glass hint">Tap a player to see their job</div>}
         {step && (step.title || step.caption) && (
           <button className="v-caption glass" onClick={() => setNotes(true)} aria-label="Open steps">
@@ -431,6 +510,34 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
           </header>
           <div className="sheet-body panel-body">
             {drill.description && <p>{drill.description}</p>}
+            {takes.length > 0 && (
+              <div className="talk-list">
+                <span className="lbl">Coach talk-throughs</span>
+                {takes.map((r) => (
+                  <div key={r.id} className="talk-row">
+                    <button className="btn" onClick={() => watch(r)}>
+                      <Icon name="play" size={16} /> {r.title} <small className="muted">{fmtTime(r.duration)}{r.hasAudio ? '' : ' · no sound'}</small>
+                    </button>
+                    {talk?.remove && (
+                      <button
+                        className="icon-btn"
+                        aria-label={`Delete ${r.title}`}
+                        onClick={async () => {
+                          if (!window.confirm(`Delete "${r.title}"? This can't be undone.`)) return;
+                          await talk.remove!(r.id);
+                          setTakes((all) => all.filter((x) => x.id !== r.id));
+                        }}
+                      >
+                        <Icon name="erase" size={18} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+            {canRecord && takes.length === 0 && (
+              <p className="muted">Tip: press the red record button to talk players through this drill while you play and draw on it. They can watch it later from here or a shared link.</p>
+            )}
             <ol className="steps">
               {doc.steps.map((s, i) => (
                 <li key={s.id} className={i === pb.stepIndex ? 'on' : ''}>

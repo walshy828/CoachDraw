@@ -87,4 +87,45 @@ describe('api', () => {
     const a = await signUp('g@example.com');
     expect((await a.post('/api/drills').send({ name: 'bad', doc: { tokens: 1 } })).status).toBe(400);
   });
+
+  it('stores talk-throughs with audio for the owner and serves them on shared links', async () => {
+    const a = await signUp('rec@example.com');
+    const b = await signUp('rec2@example.com');
+    const d = (await a.post('/api/drills').send({ name: 'Rec', doc })).body;
+    const audio = Buffer.from('fake-opus-bytes');
+    const body = {
+      title: 'Breakout walk-through',
+      duration: 12.5,
+      mime: 'audio/webm;codecs=opus',
+      audio: audio.toString('base64'),
+      events: [{ at: 1, k: 't', t: 0, rate: 1 }, { at: 50, k: 'clear' }, { at: 2, k: 'evil' }],
+    };
+    const made = await a.post(`/api/drills/${d.id}/recordings`).send(body);
+    expect(made.status).toBe(201);
+    expect(made.body).toMatchObject({ title: 'Breakout walk-through', duration: 12.5, hasAudio: true });
+    expect(made.body.events).toEqual([{ at: 1, k: 't', t: 0, rate: 1 }, { at: 12.5, k: 'clear' }]);
+
+    // other coaches can't see or add to it
+    expect((await b.get(`/api/drills/${d.id}/recordings`)).status).toBe(404);
+    expect((await b.post(`/api/drills/${d.id}/recordings`).send(body)).status).toBe(404);
+
+    const list = (await a.get(`/api/drills/${d.id}/recordings`)).body;
+    expect(list).toHaveLength(1);
+    const snd = await a.get(`/api/drills/${d.id}/recordings/${made.body.id}/audio`).buffer(true);
+    expect(snd.headers['content-type']).toContain('audio/webm');
+    expect(Buffer.from(snd.body).equals(audio)).toBe(true);
+
+    // not public until shared, then readable through the share token
+    const { shareToken } = (await a.post(`/api/drills/${d.id}/share`)).body;
+    expect((await request(app).get(`/api/shared/${shareToken}/recordings`)).body).toHaveLength(1);
+    expect((await request(app).get(`/api/shared/${shareToken}/recordings/${made.body.id}/audio`)).status).toBe(200);
+    expect((await request(app).get('/api/shared/nope/recordings')).status).toBe(404);
+
+    // bad input
+    expect((await a.post(`/api/drills/${d.id}/recordings`).send({ ...body, mime: 'text/html' })).status).toBe(400);
+    expect((await a.post(`/api/drills/${d.id}/recordings`).send({ ...body, duration: 99999 })).status).toBe(400);
+
+    expect((await a.delete(`/api/drills/${d.id}/recordings/${made.body.id}`)).status).toBe(200);
+    expect((await a.get(`/api/drills/${d.id}/recordings`)).body).toEqual([]);
+  });
 });
