@@ -38,6 +38,8 @@ export interface Step {
   id: string;
   title: string;
   caption: string;
+  /** Coach-written job per player for this step (token id → text); overrides the generated one. */
+  roles?: Record<string, string>;
 }
 
 export interface DrillDoc {

@@ -4,7 +4,8 @@ import { DrillSheet } from '../editor/DrillSheet';
 import { exportPng, safeName } from '../lib/exportImage';
 import { useFitRotation } from '../lib/useFitRotation';
 import { usePlayback } from '../lib/usePlayback';
-import { DrillView } from '../rink/DrillView';
+import { DrillView, tokenColor } from '../rink/DrillView';
+import { playerJobs } from '../../../shared/roles';
 import { Icon } from '../ui/Icon';
 import { INK_COLORS, INK_WIDTHS, InkLayer, useInk } from './ink';
 
@@ -37,6 +38,7 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
   const [notes, setNotes] = useState(false);
   const [bump, setBump] = useState(0);
   const [focus, setFocus] = useState<string | null>(null);
+  const [allJobs, setAllJobs] = useState(false);
   const [hint, setHint] = useState(() => localStorage.getItem(HINT_KEY) !== '1');
   const swipe = useRef<{ x: number; y: number; id: number } | null>(null);
   const swiped = useRef(false);
@@ -125,6 +127,8 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
 
   const focused = doc.tokens.find((t) => t.id === focus);
   const focusName = focused ? `${focused.team === 'off' ? 'Offense' : 'Defense'} ${focused.label}`.trim() : '';
+  const jobs = useMemo(() => (focus ? playerJobs(doc, pb.timeline, focus) : []), [doc, pb.timeline, focus]);
+  const job = jobs[pb.stepIndex];
   const clearHint = () => {
     setHint(false);
     localStorage.setItem(HINT_KEY, '1');
@@ -141,6 +145,7 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
     const tok = el && doc.tokens.find((t) => t.id === el.dataset.id);
     if (tok && (tok.kind === 'player' || tok.kind === 'goalie')) {
       setFocus((f) => (f === tok.id ? null : tok.id));
+      setAllJobs(false);
       clearHint();
       return;
     }
@@ -232,16 +237,42 @@ export function DrillViewer({ drill, onExit, onEdit }: Props) {
         </div>
       </header>
 
+      {/* "what do I do?": the followed player's job, which stays up while the drill plays */}
+      {focused && job && !drawing && (
+        <section className={`v-role glass ${bars ? '' : 'up'}`} aria-label={`${focusName}'s job`} aria-live="polite">
+          <header>
+            <i style={{ background: tokenColor(doc, focused) }} />
+            <b>{focusName}</b>
+            <span>
+              Step {pb.stepIndex + 1} of {doc.steps.length}
+            </span>
+            <button className="chip-btn" onClick={() => setAllJobs((v) => !v)} aria-expanded={allJobs}>
+              {allJobs ? 'Hide steps' : 'All steps'}
+            </button>
+            <button className="icon-btn" onClick={() => setFocus(null)} aria-label="Stop following">
+              <Icon name="close" size={18} />
+            </button>
+          </header>
+          {allJobs ? (
+            <ol>
+              {jobs.map((j, i) => (
+                <li key={j.stepId} className={`${i === pb.stepIndex ? 'on' : ''} ${j.active ? '' : 'idle'}`}>
+                  <button onClick={() => pb.goStep(i)}>
+                    <b>{i + 1}</b>
+                    <span>{j.text}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className={job.active ? '' : 'idle'}>{job.text}</p>
+          )}
+        </section>
+      )}
+
       {/* bottom: coaching point + transport */}
       <footer className="v-bottom">
-        {focused ? (
-          <button className="v-follow glass" onClick={() => setFocus(null)} aria-label="Stop following">
-            <i style={{ background: focused.color ?? doc.colors[focused.team] }} />
-            Following {focusName} <span aria-hidden="true">✕</span>
-          </button>
-        ) : (
-          hint && chrome && !drawing && <div className="v-follow glass hint">Tap a player to follow them</div>
-        )}
+        {!focused && hint && chrome && !drawing && <div className="v-follow glass hint">Tap a player to see their job</div>}
         {step && (step.title || step.caption) && (
           <button className="v-caption glass" onClick={() => setNotes(true)} aria-label="Open steps">
             <b>

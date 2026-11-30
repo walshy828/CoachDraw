@@ -363,7 +363,7 @@ export function Canvas({ frame, readOnly, svgRef, activeIndex, playback, rotated
         { type: 'item', label: `Switch to ${teamName(other)}`, onClick: () => s.setTokenTeam(token.id, other) },
         { type: 'header', label: 'Draw from this player' },
         { type: 'chips', items: DRAW_CHIPS.filter((c) => c.kind !== 'pass' && c.kind !== 'shot').map((c) => ({ label: c.label, onClick: () => startDrawing(c.kind) })) },
-        { type: 'item', label: 'Color & more…', onClick: onInspect },
+        { type: 'item', label: 'Job, color & more…', onClick: onInspect },
         { type: 'item', label: 'Delete player', danger: true, onClick: () => s.removeToken(token.id) },
       ];
     }

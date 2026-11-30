@@ -37,11 +37,17 @@ The core is strong and ahead of most store apps:
 
 Tests: `tests/reveal.test.ts` covers line slicing and per-line progress. All 42 tests, typecheck and build pass.
 
+### Follow-up: "What do I do?" player cards
+
+- Tap a player in the viewer and a card shows **their job for the current step** in plain words, worked out from the drawing: where they skate or carry to (named spots like the slot, point, half-wall, net front), who they pass to or take a pass from (lead passes included), shots, and waits ("When LW's carry is 50% done, skate to the slot"). It stays up while the drill plays; *All steps* lists every step and jumps to one.
+- The coach can replace any job with their own words in the editor (player → *Job, color & more…* → *Job in step N*). Stored on the step as `roles`, so shared links show it too.
+- Code: `shared/roles.ts`, tests in `tests/roles.test.ts`.
+
 ## Recommended next steps (not built yet)
 
 In rough order of value to coaches and players:
 
-1. **"What do I do?" player cards.** In the viewer, after choosing a player to follow, show a per-step checklist ("Step 2: swing low, get open on the wall"), auto-generated from line types and editable by the coach. Kids learn their own job first.
+1. ~~**"What do I do?" player cards.**~~ **Built** (see below).
 2. **Quiz / predict mode.** Pause before each step and ask the player to drag their dot to where they should go, then reveal the answer. Active recall works better than watching, and it turns the playboard into homework.
 3. **Opponent reactions and "reads".** Branching steps ("if D pinches, chip it; if not, carry it in"), shown as two buttons at a step. Power-play and breakout options are really decision trees.
 4. **Record the telestrator.** Let the coach press record in the viewer, draw and talk over the play, and share the replay (ink plus audio, synced to playback). This is the closest digital version of the coach at the whiteboard.

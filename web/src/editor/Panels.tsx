@@ -1,4 +1,6 @@
-import { wouldCycle } from '../../../shared/playback';
+import { useMemo } from 'react';
+import { buildTimeline, wouldCycle } from '../../../shared/playback';
+import { playerJobs } from '../../../shared/roles';
 import { CATEGORIES, type DrawPath, type DrillDoc, type PathKind, type Team } from '../../../shared/types';
 import { isSkaterOrGoalie, isUniquePosition, useEditor } from './store';
 
@@ -9,6 +11,32 @@ export const pathLabel = (doc: DrillDoc, p: DrawPath) => {
 };
 
 const POSITION_OPTIONS = ['C', 'LW', 'RW', 'LD', 'RD', 'G', 'X'];
+
+/** The player's job in the step being edited, as players see it when they follow them in the viewer. */
+function JobSection({ tokenId }: { tokenId: string }) {
+  const { doc, activeStepId, setRole } = useEditor();
+  const tl = useMemo(() => buildTimeline(doc), [doc]);
+  const idx = Math.max(0, doc.steps.findIndex((s) => s.id === activeStepId));
+  const job = playerJobs(doc, tl, tokenId)[idx];
+  const step = doc.steps[idx];
+  if (!job || !step) return null;
+  const own = step.roles?.[tokenId] ?? '';
+  return (
+    <label>
+      Job in step {idx + 1}
+      <textarea
+        rows={3}
+        maxLength={300}
+        value={own}
+        placeholder={job.auto}
+        onChange={(e) => setRole(step.id, tokenId, e.target.value)}
+      />
+      <small className="muted">
+        {own ? 'Players see your words. Clear the box to go back to the automatic job.' : 'Written from your lines. Type to say it in your own words.'}
+      </small>
+    </label>
+  );
+}
 
 function TimingSection({ path }: { path: DrawPath }) {
   const { doc, edit } = useEditor();
@@ -207,6 +235,7 @@ export function InspectorPanel() {
               <span className="lbl">Color</span>
               <Swatches value={token.color ?? doc.colors[token.team]} onPick={(c) => setToken({ color: c })} />
             </div>
+            <JobSection tokenId={token.id} />
           </>
         )}
         <button className="btn danger" onClick={() => removeToken(token.id)}>Delete (also removes its lines)</button>

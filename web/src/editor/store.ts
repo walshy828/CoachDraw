@@ -95,6 +95,8 @@ interface EditorState {
   removeStep: (id: string) => void;
   moveStep: (id: string, dir: -1 | 1) => void;
   updateStep: (id: string, patch: { title?: string; caption?: string }) => void;
+  /** Coach's own words for a player's job in a step; empty text goes back to the generated job. */
+  setRole: (stepId: string, tokenId: string, text: string) => void;
 }
 
 export const useEditor = create<EditorState>((set, get) => ({
@@ -317,6 +319,17 @@ export const useEditor = create<EditorState>((set, get) => ({
     }),
   updateStep: (id, p) =>
     get().patch((d) => ({ ...d, steps: d.steps.map((s) => (s.id === id ? { ...s, ...p } : s)) })),
+  setRole: (stepId, tokenId, text) =>
+    get().patch((d) => ({
+      ...d,
+      steps: d.steps.map((s) => {
+        if (s.id !== stepId) return s;
+        const roles = { ...s.roles };
+        if (text.trim()) roles[tokenId] = text;
+        else delete roles[tokenId];
+        return { ...s, roles: Object.keys(roles).length ? roles : undefined };
+      }),
+    })),
 }));
 
 export type { DrawPath };
