@@ -71,7 +71,7 @@ export function useRecorder(pb: Playback, focus: string | null, route: Record<st
     }
     const events: RecEvent[] = [];
     s.current = { t0: performance.now(), events, clock: new ClockTrack((e) => events.push(e)), rec, chunks, stream };
-    s.current.clock.sample(0, pb.t, pb.playing ? pb.speed : 0);
+    s.current.clock.sample(0, pb.t, pb.rateNow());
     setElapsed(0);
     setRecording(true);
   };
@@ -95,7 +95,7 @@ export function useRecorder(pb: Playback, focus: string | null, route: Record<st
 
   // the drill clock: written only when it changes course (play, pause, scrub, speed, end of step)
   useEffect(() => {
-    s.current?.clock.sample(now(), pb.t, pb.playing ? pb.speed : 0);
+    s.current?.clock.sample(now(), pb.t, pb.rateNow());
   }, [pb.t, pb.playing, pb.speed]);
 
   useEffect(() => {

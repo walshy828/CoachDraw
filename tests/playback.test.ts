@@ -116,3 +116,43 @@ describe('timing: holds and triggers', () => {
     expect(() => buildTimeline(doc)).not.toThrow();
   });
 });
+
+describe('pace and slow motion', async () => {
+  const { PACES, paceForAge, inFlight } = await import('../shared/playback');
+  const docP: DrillDoc = {
+    colors: { off: '#f00', def: '#00f' },
+    steps: [{ id: 's1', title: '1', caption: '' }],
+    tokens: [
+      { id: 'a', kind: 'player', label: 'C', team: 'off', x: 10, y: 10 },
+      { id: 'b', kind: 'player', label: 'LW', team: 'off', x: 120, y: 10 },
+      { id: 'p', kind: 'puck', label: '', team: 'off', x: 10, y: 10 },
+    ],
+    paths: [
+      { id: 'sk', tokenId: 'a', kind: 'skate', stepId: 's1', color: '#f00', points: [{ x: 10, y: 10 }, { x: 62, y: 10 }] },
+      { id: 'ps', tokenId: 'p', kind: 'pass', stepId: 's1', color: '#f00', points: [{ x: 10, y: 10 }, { x: 120, y: 10 }], delay: 3 },
+    ],
+  };
+
+  it('younger paces play the same drill slower', () => {
+    const adult = buildTimeline(docP).times[0].sk;
+    const u9 = buildTimeline({ ...docP, pace: 'u9' }).times[0].sk;
+    expect(u9.end - u9.start).toBeCloseTo((adult.end - adult.start) / PACES.find((p) => p.id === 'u9')!.skate);
+  });
+
+  it('guesses the pace from the age group text', () => {
+    expect(paceForAge('U9')).toBe('u9');
+    expect(paceForAge('u11 AA')).toBe('u11');
+    expect(paceForAge('Peewee')).toBe('u13');
+    expect(paceForAge('U12 – U21')).toBe('u13');
+    expect(paceForAge('Juniors')).toBe('adult');
+  });
+
+  it('knows when the puck is in the air', () => {
+    const tl = buildTimeline(docP);
+    const [a, b] = tl.flights[0];
+    expect(a).toBeCloseTo(3);
+    expect(inFlight(tl, 1)).toBe(false);
+    expect(inFlight(tl, (a + b) / 2)).toBe(true);
+    expect(inFlight(tl, b + 0.01)).toBe(false);
+  });
+});

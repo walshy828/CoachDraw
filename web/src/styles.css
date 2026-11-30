@@ -623,3 +623,12 @@ label.check input { width: 20px; height: 20px; }
 .v-follow.hint.focus { max-width: min(560px, 100%); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .practice-edit .topbar .btn { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+
+/* in a practice on phones the drill nav moves to the bottom so the drill name fits up top */
+.v-practice-nav.nav-bottom { display: none; align-self: center; padding: 2px 6px; border: 1px solid var(--line); border-radius: 999px; gap: 4px; }
+@media (max-width: 600px) {
+  .v-practice-nav.nav-top { display: none; }
+  .v-practice-nav.nav-bottom { display: inline-flex; border-left: 1px solid var(--line); }
+  .v-top .bar-pill.left { max-width: 46vw; }
+  .shared-title { font-size: 15px; }
+}

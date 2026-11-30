@@ -127,6 +127,7 @@ export function sanitizeDoc(d: unknown): DrillDoc | null {
     colors: { ...DEFAULT_COLORS, ...(o.colors ?? {}) },
     reads: sanitizeReads(o.reads),
     areas: sanitizeAreas(o.areas),
+    pace: ['u15', 'u13', 'u11', 'u9'].includes(o.pace as string) ? o.pace : undefined,
   };
 }
 

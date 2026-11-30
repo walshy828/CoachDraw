@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
-import { buildTimeline, wouldCycle } from '../../../shared/playback';
+import { buildTimeline, PACES, paceForAge, wouldCycle } from '../../../shared/playback';
 import { playerJobs } from '../../../shared/roles';
 import { routeSteps, routeTo, trunk } from '../../../shared/reads';
-import { CATEGORIES, type DrawPath, type DrillDoc, type PathKind, type Team } from '../../../shared/types';
+import { CATEGORIES, type DrawPath, type DrillDoc, type Pace, type PathKind, type Team } from '../../../shared/types';
 import { isSkaterOrGoalie, isUniquePosition, useEditor, useViewDoc } from './store';
 
 export const pathLabel = (doc: DrillDoc, p: DrawPath) => {
@@ -373,7 +373,10 @@ export function InspectorPanel() {
 }
 
 export function DetailsPanel() {
-  const { meta, setMeta } = useEditor();
+  const { meta, setMeta, doc, edit } = useEditor();
+  const pace = doc.pace ?? 'adult';
+  const suggested = paceForAge(meta.ageGroup);
+  const setPace = (p: Pace) => edit((d) => ({ ...d, pace: p === 'adult' ? undefined : p }));
   return (
     <div className="panel-body">
       <label>
@@ -406,6 +409,27 @@ export function DetailsPanel() {
           <input type="number" min={0} max={600} value={meta.durationMin} onChange={(e) => setMeta({ durationMin: Number(e.target.value) || 0 })} />
         </label>
       </div>
+      <label>
+        Playback pace
+        <select value={pace} onChange={(e) => setPace(e.target.value as Pace)}>
+          {PACES.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+        <small className="muted">
+          How fast players skate and the puck moves when the drill plays, so it looks like your team on the ice.
+          {suggested !== pace && meta.ageGroup && (
+            <>
+              {' '}
+              <button type="button" className="link" onClick={() => setPace(suggested)}>
+                Match {meta.ageGroup} ({PACES.find((p) => p.id === suggested)!.label})
+              </button>
+            </>
+          )}
+        </small>
+      </label>
       <label>
         Tags (comma separated)
         <input

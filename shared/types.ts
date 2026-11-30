@@ -85,7 +85,11 @@ export interface DrillDoc {
   reads?: Read[];
   /** Shaded zones and player links (see shared/areas.ts). */
   areas?: Area[];
+  /** How fast players skate and move the puck in playback (see PACES in shared/playback.ts). Default adult. */
+  pace?: Pace;
 }
+
+export type Pace = 'adult' | 'u15' | 'u13' | 'u11' | 'u9';
 
 export interface DrillMeta {
   name: string;

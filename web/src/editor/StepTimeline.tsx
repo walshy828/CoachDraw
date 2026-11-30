@@ -53,7 +53,7 @@ export function StepTimeline({ pb, stepIndex }: { pb: Playback; stepIndex: numbe
       const delay = Math.max(0, snap(g.start0 + dx - t.base));
       patch((d) => ({ ...d, paths: d.paths.map((q) => (q.id === g.id ? { ...q, delay: delay || undefined } : q)) }));
     } else {
-      const natural = baseSeconds(p);
+      const natural = baseSeconds(p, doc.pace);
       const wanted = Math.max(0.2, drag.current!.dur0 + dx);
       const speed = Math.round(clampSpeed(natural / wanted) * 20) / 20;
       patch((d) => ({ ...d, paths: d.paths.map((q) => (q.id === g.id ? { ...q, speed: speed === 1 ? undefined : speed } : q)) }));

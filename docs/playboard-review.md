@@ -80,6 +80,13 @@ Tests: `tests/reveal.test.ts` covers line slicing and per-line progress. All 42 
 - *Print plan*: schedule table, then each drill's diagram and steps on its own page.
 - Data: `practices` table; owner-only API under `/api/practices`, public read under `/api/shared-practice/:token`. Drill slots must be the owner's own drills (others are dropped on save). Covered in `tests/api.test.ts`.
 
+### Follow-up: Pace by age group and slow-motion passes
+
+- Each drill has a playback pace (`doc.pace`): Adult/U18, U15, U13, U11, U9. Skating lines scale by 1 → 0.6 and passes/shots by 1 → 0.5, so a U9 drill plays at kid speed while keeping its timing relationships. *Details → Playback pace*, with a one-tap *Match <age group>* suggestion (`paceForAge` reads "U11", "Peewee", "Squirt", etc.).
+- Viewer: *Slow motion on passes and shots* plays at 0.4× while the puck is travelling (`timeline.flights`, `inFlight`). On by default for U9/U11 drills, remembered per device. Talk-throughs record the real playback rate, so slow motion replays faithfully without bloating the recording.
+- Phones inside a practice: the ‹ Drill 2 of 3 › control moves to the bottom so the drill name fits in the top bar.
+- Tests in `tests/playback.test.ts`. Live slow-motion timing was not measured in the browser here (the preview pane was hidden, which pauses animation); the flight detection and rate logic are unit-tested.
+
 ## Recommended next steps (not built yet)
 
 In rough order of value to coaches and players:
@@ -90,7 +97,7 @@ In rough order of value to coaches and players:
 4. ~~**Record the telestrator.**~~ **Built** (see below).
 5. ~~**Positional zones and support triangles.**~~ **Built** (see below).
 6. ~~**Practice plan and team sharing.**~~ **Built** (see below).
-7. **Speed presets per age group** (U9 skate speeds are not U18 speeds), and a "slow-mo on passes" option so young eyes can follow the puck.
+7. ~~**Speed presets per age group** and slow-mo on passes.~~ **Built** (see below).
 
 ## Sources
 

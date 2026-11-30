@@ -18,6 +18,7 @@ const SPEEDS = [0.5, 1, 2];
 const HIDE_AFTER_MS = 3500;
 const HINT_KEY = 'coachdraw.followHint';
 const SWIPE_PX = 70;
+const SLOW_KEY = 'coachdraw.slowPasses';
 
 interface Props {
   drill: Drill;
@@ -40,7 +41,12 @@ export function DrillViewer({ drill, onExit, onEdit, talk, practice }: Props) {
   const [route, setRoute] = useState<Route>({});
   const doc = useMemo(() => routeDoc(drill.doc, route), [drill.doc, route]);
   const forks = useMemo(() => readsOnRoute(drill.doc, route), [drill.doc, route]);
-  const pb = usePlayback(doc, 0, forks.map((f) => f.afterIndex));
+  // slow motion on passes: on by default for the youngest paces, then whatever this device last chose
+  const [slowPasses, setSlowPasses] = useState(() => {
+    const saved = localStorage.getItem(SLOW_KEY);
+    return saved ? saved === '1' : drill.doc.pace === 'u9' || drill.doc.pace === 'u11';
+  });
+  const pb = usePlayback(doc, 0, forks.map((f) => f.afterIndex), slowPasses);
   const [turn, setTurn] = useState<boolean | null>(null);
   const fit = useFitRotation(drill.rinkView, turn);
   const [chrome, setChrome] = useState(true);
@@ -302,7 +308,7 @@ export function DrillViewer({ drill, onExit, onEdit, talk, practice }: Props) {
           {!onExit && <span className="brand" aria-hidden="true">🏒</span>}
           <h1 className="shared-title">{drill.name}</h1>
           {practice && (
-            <span className="v-practice-nav">
+            <span className="v-practice-nav nav-top">
               <button className="icon-btn" onClick={practice.onPrev} disabled={!practice.onPrev} aria-label="Previous drill">
                 <Icon name="prev" size={18} />
               </button>
@@ -445,6 +451,19 @@ export function DrillViewer({ drill, onExit, onEdit, talk, practice }: Props) {
       )}
 
       <footer className="v-bottom" hidden={quizOn || replayOn || !!atFork}>
+        {practice && (
+          <div className="v-practice-nav nav-bottom glass">
+            <button className="icon-btn" onClick={practice.onPrev} disabled={!practice.onPrev} aria-label="Previous drill">
+              <Icon name="prev" size={18} />
+            </button>
+            <small>
+              Drill {practice.index + 1} of {practice.total}
+            </small>
+            <button className="icon-btn" onClick={practice.onNext} disabled={!practice.onNext} aria-label="Next drill">
+              <Icon name="next" size={18} />
+            </button>
+          </div>
+        )}
         {takes[0] && !recorder.recording && !drawing && (
           <button className="v-watch glass" onClick={() => watch(takes[0])} disabled={replay.loading}>
             <Icon name="mic" size={18} />
@@ -644,6 +663,20 @@ export function DrillViewer({ drill, onExit, onEdit, talk, practice }: Props) {
               ))}
             </ol>
             {drill.notes && <pre className="notes">{drill.notes}</pre>}
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={slowPasses}
+                onChange={(e) => {
+                  setSlowPasses(e.target.checked);
+                  localStorage.setItem(SLOW_KEY, e.target.checked ? '1' : '0');
+                }}
+              />
+              Slow motion on passes and shots
+            </label>
+            {drill.doc.pace && drill.doc.pace !== 'adult' && (
+              <p className="muted">Plays at {drill.doc.pace.toUpperCase()} pace.</p>
+            )}
             <div className="row wrap">
               <button className="btn" onClick={() => setTurn(!fit.rotated)}>
                 <Icon name="rotate" size={18} /> Turn ice

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { buildTimeline, frameAt, pathProgress, stepIndexAt, type Frame, type Timeline } from '../../../shared/playback';
+import { buildTimeline, frameAt, inFlight, pathProgress, stepIndexAt, type Frame, type Timeline } from '../../../shared/playback';
 import type { DrillDoc } from '../../../shared/types';
 
 export type PlayMode = 'all' | 'step';
@@ -29,13 +29,18 @@ export interface Playback {
   playStep: (i: number) => void;
   next: () => void;
   prev: () => void;
+  /** Drill-seconds per second right now (speed, slowed while a pass is in flight; 0 when paused). */
+  rateNow: () => number;
 }
+
+/** Playback rate while a pass or shot is travelling, when slow-motion passes are on. */
+export const SLOW_PASS_RATE = 0.4;
 
 /**
  * `holdAfter`: step indexes after which playback pauses on its own (steps a read follows), so players can be
  * asked what they see before the play goes on.
  */
-export function usePlayback(doc: DrillDoc, editingStepIndex = 0, holdAfter: number[] = []): Playback {
+export function usePlayback(doc: DrillDoc, editingStepIndex = 0, holdAfter: number[] = [], slowPasses = false): Playback {
   const timeline = useMemo(() => buildTimeline(doc), [doc]);
   const holds = holdAfter.map((i) => timeline.starts[i + 1]).filter((h) => h !== undefined);
   const [active, setActive] = useState(false);
@@ -44,12 +49,13 @@ export function usePlayback(doc: DrillDoc, editingStepIndex = 0, holdAfter: numb
   const [speed, setSpeed] = useState(1);
   const [mode, setMode] = useState<PlayMode>('all');
   const [loop, setLoop] = useState(false);
-  const ref = useRef({ t: 0, speed: 1, mode: 'all' as PlayMode, loop: false, tl: timeline, holds });
+  const ref = useRef({ t: 0, speed: 1, mode: 'all' as PlayMode, loop: false, tl: timeline, holds, slow: slowPasses, rate: 0 });
   ref.current.loop = loop;
   ref.current.speed = speed;
   ref.current.mode = mode;
   ref.current.tl = timeline;
   ref.current.holds = holds;
+  ref.current.slow = slowPasses;
 
   const apply = useCallback((v: number) => {
     ref.current.t = v;
@@ -67,7 +73,10 @@ export function usePlayback(doc: DrillDoc, editingStepIndex = 0, holdAfter: numb
       const { tl, mode: m, speed: sp } = ref.current;
       const i = stepIndexAt(tl, ref.current.t);
       const limit = m === 'step' ? tl.starts[i] + tl.durations[i] : tl.total;
-      const nt = ref.current.t + dt * sp;
+      // slow motion while the puck travels, so young eyes can follow the pass
+      const rate = sp * (ref.current.slow && inFlight(tl, ref.current.t) ? SLOW_PASS_RATE : 1);
+      ref.current.rate = rate;
+      const nt = ref.current.t + dt * rate;
       const hold = ref.current.holds.find((h) => ref.current.t < h - 1e-6 && nt >= h && h < limit);
       if (hold !== undefined) {
         apply(hold);
@@ -170,6 +179,7 @@ export function usePlayback(doc: DrillDoc, editingStepIndex = 0, holdAfter: numb
     seek,
     goStep,
     next: () => goStep(stepIndex + 1),
+    rateNow: () => (playing ? ref.current.rate || speed : 0),
     prev: () => {
       const tl = ref.current.tl;
       // first press rewinds to the start of the current step, second press goes back one
